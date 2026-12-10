@@ -2,6 +2,7 @@
 import { createApp } from 'vue';
 
 import { print as consolePrint } from '@/utils/console';
+import { installMobileBridge } from '@/utils/platform';
 import { dom as initDom } from '@/utils/setup';
 import App from './App.vue';
 import i18n from './locales';
@@ -11,6 +12,7 @@ import { store } from './store';
 import '@/style/index.less';
 import 'tdesign-vue-next/es/style/index.css';
 
+installMobileBridge();
 initDom();
 consolePrint();
 

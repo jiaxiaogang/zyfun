@@ -205,6 +205,7 @@ import { MessagePlugin } from 'tdesign-vue-next';
 import InfiniteLoading from 'v3-infinite-loading';
 import type { StateHandler as ILoadStateHdandler } from 'v3-infinite-loading/lib/types';
 import { computed, onActivated, onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
 
 import {
   fetchCmsAction,
@@ -224,11 +225,13 @@ import { attachContent } from '@/config/global';
 import { t } from '@/locales';
 import { usePlayerStore } from '@/store';
 import emitter from '@/utils/emitter';
+import { isMobile } from '@/utils/platform';
 
 import DialogDetailView from './components/DialogDetail.vue';
 
 const REC_CLASS_TAG = '__rec__';
 
+const router = useRouter();
 const storePlayer = usePlayerStore();
 const signalCancelers = new Map<string, AbortController>();
 
@@ -589,6 +592,12 @@ const playWithInternalPlayer = async (item: ICmsInfo, active: IModels['site']) =
       },
     },
   });
+
+  if (isMobile) {
+    // No multi-window on Android — the player is an in-app route.
+    router.push({ path: '/player' });
+    return;
+  }
 
   window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_PLAYER);
 };

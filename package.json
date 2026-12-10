@@ -39,6 +39,7 @@
     "build:check": "pnpm lint && pnpm test",
     "build:packages": "pnpm --filter @zy/crypto build",
     "build:web": "npm run build",
+    "mobile:web": "vite build --config packages/mobile-shell/vite.config.mobile.ts --mode mobile",
     "build:unpack": "dotenv npm run build && electron-builder --dir",
     "build:win": "dotenv npm run build && electron-builder --win --x64 --arm64",
     "build:win:x64": "dotenv npm run build && electron-builder --win --x64",

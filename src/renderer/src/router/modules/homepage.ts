@@ -1,4 +1,5 @@
 import Layout from '@/layouts/index.vue';
+import { isMobile } from '@/utils/platform';
 import { isProd } from '@/utils/systemInfo';
 
 export default [
@@ -21,19 +22,67 @@ export default [
         },
         component: () => import('@/pages/film/index.vue'),
       },
-      {
-        path: 'live',
-        name: 'Live',
-        meta: {
-          title: {
-            'zh-CN': '直播',
-            'zh-TW': '直播',
-            'en-US': 'Live',
-          },
-          icon: 'tv-1',
-        },
-        component: () => import('@/pages/live/index.vue'),
-      },
+      // Mobile (Android WebView) drops the desktop-only tabs: live,
+      // moment, test and lab. parse/setting/player stay for the v1
+      // viewing flow; browser returns in M2 with the native bridge.
+      ...(!isMobile
+        ? [
+            {
+              path: 'live',
+              name: 'Live',
+              meta: {
+                title: {
+                  'zh-CN': '直播',
+                  'zh-TW': '直播',
+                  'en-US': 'Live',
+                },
+                icon: 'tv-1',
+              },
+              component: () => import('@/pages/live/index.vue'),
+            },
+            {
+              path: 'moment',
+              name: 'Moment',
+              meta: {
+                title: {
+                  'zh-CN': '过刻',
+                  'zh-TW': '過刻',
+                  'en-US': 'Moment',
+                },
+                icon: 'compass',
+              },
+              component: () => import('@/pages/moment/index.vue'),
+            },
+            {
+              path: 'test',
+              name: 'Test',
+              meta: {
+                title: {
+                  'zh-CN': '测试',
+                  'zh-TW': '測試',
+                  'en-US': 'Test',
+                },
+                icon: 'fill-color-1',
+                hidden: isProd,
+              },
+              component: () => import('@/pages/test/index.vue'),
+            },
+            {
+              path: 'lab',
+              name: 'Lab',
+              meta: {
+                title: {
+                  'zh-CN': '实验室',
+                  'zh-TW': '實驗室',
+                  'en-US': 'Lab',
+                },
+                icon: 'extension',
+                position: 'bottom',
+              },
+              component: () => import('@/pages/lab/index.vue'),
+            },
+          ]
+        : []),
       {
         path: 'parse',
         name: 'Parse',
@@ -46,47 +95,6 @@ export default [
           icon: 'view-in-ar',
         },
         component: () => import('@/pages/parse/index.vue'),
-      },
-      {
-        path: 'moment',
-        name: 'Moment',
-        meta: {
-          title: {
-            'zh-CN': '过刻',
-            'zh-TW': '過刻',
-            'en-US': 'Moment',
-          },
-          icon: 'compass',
-        },
-        component: () => import('@/pages/moment/index.vue'),
-      },
-      {
-        path: 'test',
-        name: 'Test',
-        meta: {
-          title: {
-            'zh-CN': '测试',
-            'zh-TW': '測試',
-            'en-US': 'Test',
-          },
-          icon: 'fill-color-1',
-          hidden: isProd,
-        },
-        component: () => import('@/pages/test/index.vue'),
-      },
-      {
-        path: 'lab',
-        name: 'Lab',
-        meta: {
-          title: {
-            'zh-CN': '实验室',
-            'zh-TW': '實驗室',
-            'en-US': 'Lab',
-          },
-          icon: 'extension',
-          position: 'bottom',
-        },
-        component: () => import('@/pages/lab/index.vue'),
       },
       {
         path: 'setting',
@@ -118,18 +126,22 @@ export default [
     },
     component: () => import('@/pages/player/index.vue'),
   },
-  {
-    path: '/browser',
-    name: 'Browser',
-    meta: {
-      title: {
-        'zh-CN': '浏览',
-        'zh-TW': '瀏覽',
-        'en-US': 'Browse',
-      },
-      icon: 'logo-chrome',
-      hidden: true,
-    },
-    component: () => import('@/pages/browser/index.vue'),
-  },
+  ...(!isMobile
+    ? [
+        {
+          path: '/browser',
+          name: 'Browser',
+          meta: {
+            title: {
+              'zh-CN': '浏览',
+              'zh-TW': '瀏覽',
+              'en-US': 'Browse',
+            },
+            icon: 'logo-chrome',
+            hidden: true,
+          },
+          component: () => import('@/pages/browser/index.vue'),
+        },
+      ]
+    : []),
 ];

@@ -1,0 +1,5 @@
+# Generated WebView build output (pnpm mobile:web) and embedded-Node sync
+# output (scripts/sync-node.mjs) — both regenerated from source.
+/www/assets/
+/www/index.html
+/www/nodejs/dist/

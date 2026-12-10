@@ -142,6 +142,8 @@ export default antfu(
       'packages/crypto/example',
       '**/snapshot*',
       '**/dist',
+      // Capacitor WebView build output (renderer mobile bundle).
+      '**/www',
       '**/out',
       '**/lib',
       '**/es',

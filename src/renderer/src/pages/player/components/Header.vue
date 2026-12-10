@@ -29,10 +29,12 @@ import { APP_NAME } from '@shared/config/appInfo';
 import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { BrowseIcon, BrowseOffIcon, HomeIcon } from 'tdesign-icons-vue-next';
 import { onMounted, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
 
 import logoIcon from '@/assets/icon.png';
 import SystemControl from '@/components/system-control/index.vue';
 import { prefix } from '@/config/global';
+import { isMobile } from '@/utils/platform';
 
 const props = defineProps({
   title: {
@@ -46,6 +48,8 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['browse']);
+
+const router = useRouter();
 
 const titleFormData = ref(props.title);
 const browseFormData = ref(props.browse);
@@ -70,6 +74,11 @@ const setup = () => {
 };
 
 const handleBackMain = () => {
+  if (isMobile) {
+    // No separate main window on Android — go back to the film route.
+    router.back();
+    return;
+  }
   window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_MAIN);
 };
 
