@@ -1,4 +1,5 @@
 import type { Buffer } from 'node:buffer';
+import process from 'node:process';
 import { Writable } from 'node:stream';
 
 import fastifyCors from '@fastify/cors';
@@ -79,7 +80,9 @@ export class FastifyService {
 
       await this.server!.ready(); // Finalize server setup
       if (isDev || configManager.debug) this.server!.swagger(); // swagger documentation
-      await this.server!.listen({ port: this.PORT, host: '0.0.0.0' });
+      // Host is parameterized so the Android port can bind loopback only;
+      // desktop keeps the default all-interfaces listen.
+      await this.server!.listen({ port: this.PORT, host: process.env.ZYFUN_API_HOST || '0.0.0.0' });
     } catch (error) {
       logger.error(`Fastify Service Start Failed: ${(error as Error).message}`);
     }
