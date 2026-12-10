@@ -1,6 +1,5 @@
 import { join } from 'node:path';
 
-import { createClient } from '@libsql/client';
 import { loggerService } from '@logger';
 import type { IStoreKey } from '@main/services/ConfigManager';
 import { configManager, STORE_KEYS } from '@main/services/ConfigManager';
@@ -14,11 +13,11 @@ import type { IClient, IConfig, IMigrations, IModels, IOrm, ITableName } from '@
 import type { FSWatcher } from 'chokidar';
 import chokidar from 'chokidar';
 import { eq } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/libsql';
 import JSON5 from 'json5';
 import semver from 'semver';
 
 import operater from './crud';
+import { createDbClient, createDbOrm } from './driver';
 import { initMigrate, latestVersion, updateMigrate } from './migrations';
 import { schemas, tableNames } from './schemas';
 
@@ -59,8 +58,8 @@ export class DbService {
       url: this.dbURI,
     };
 
-    if (!this.client) this.client = createClient(DB_CONFIG);
-    if (!this.orm) this.orm = drizzle({ client: this.client, schema: schemas });
+    if (!this.client) this.client = createDbClient(DB_CONFIG);
+    if (!this.orm) this.orm = createDbOrm(this.client);
   }
 
   public async cloudBackup(
