@@ -249,6 +249,7 @@ import { getSettingDetail, putSetting } from '@/api/setting';
 import { emitterChannel, emitterSource } from '@/config/emitterChannel';
 import { t } from '@/locales';
 import emitter from '@/utils/emitter';
+import { isMobile } from '@/utils/platform';
 import { isMacOS } from '@/utils/systemInfo';
 
 const TABLE_OPTIONS = computed(() => [
@@ -270,6 +271,12 @@ const importCompleteHistoryList = ref<Array<{ label: string; value: string }>>([
 
 const importSimpleFormData = ref<{ type: IDataSimpleType; api: string }>({ type: DATA_SIMPLE_TYPE.TVBOX, api: '' });
 const importSimpleHistoryList = ref<Array<{ label: string; value: string; type: IDataSimpleType }>>([]);
+
+// Mobile picks carry the file content alongside its name — the embedded
+// Node backend cannot resolve Android content:// URIs, so the content is
+// read in the WebView and posted with the import. Matched by name so a
+// manually edited api field never sends stale content.
+const mobileImportContent: Partial<Record<IDataImportType, { name: string; text: string }>> = {};
 
 const exportFormData = ref({
   site: false,
@@ -410,6 +417,13 @@ const handleSimpleHistoryFillFormData = async (form: IDataSimpleType, value: str
   importSimpleFormData.value.type = form;
 };
 
+// Content only rides along while the api field still holds the picked
+// file's name — a hand-edited value (URL) falls back to the normal path.
+const withMobileContent = (importType: IDataImportType, api: string) => {
+  const pick = mobileImportContent[importType];
+  return pick && pick.name === api ? { content: pick.text } : {};
+};
+
 const importCompleteData = async (putType: IDataPutType) => {
   try {
     const api = importCompleteFormData.value.api;
@@ -419,7 +433,7 @@ const importCompleteData = async (putType: IDataPutType) => {
       return;
     }
 
-    const resp = await dataDbCompleteImport({ putType, api });
+    const resp = await dataDbCompleteImport({ putType, api, ...withMobileContent(DATA_IMPORT_TYPE.COMPLETE, api) });
     if (resp.success) {
       refreshEmitter();
       MessagePlugin.success(t('common.success'));
@@ -441,7 +455,12 @@ const importSimpleData = async (putType: IDataPutType) => {
       return;
     }
 
-    const resp = await dataDbSimpleImport({ putType, api, remoteType });
+    const resp = await dataDbSimpleImport({
+      putType,
+      api,
+      remoteType,
+      ...withMobileContent(DATA_IMPORT_TYPE.SIMPLE, api),
+    });
     if (resp.success) {
       refreshEmitter();
       MessagePlugin.success(t('common.success'));
@@ -454,8 +473,44 @@ const importSimpleData = async (putType: IDataPutType) => {
   }
 };
 
+const pickMobileFile = async (): Promise<{ name: string; text: string } | null> => {
+  const input = document.createElement('input');
+  input.type = 'file';
+  // No accept filter — the desktop dialog is All Files too; JSON
+  // validation happens backend-side.
+  const picked = await new Promise<File | null>((resolve) => {
+    input.onchange = () => resolve(input.files?.[0] ?? null);
+    input.oncancel = () => resolve(null);
+    input.click();
+  });
+  if (!picked) return null;
+  return { name: picked.name, text: await picked.text() };
+};
+
 const uploadFileEvent = async (importType: IDataImportType) => {
   try {
+    const target = importType === DATA_IMPORT_TYPE.SIMPLE ? importSimpleFormData : importCompleteFormData;
+
+    if (isMobile) {
+      // No Electron dialog on Android — the WebView file chooser
+      // (BridgeWebChromeClient.onShowFileChooser) opens the system file
+      // manager instead.
+      const picked = await pickMobileFile();
+      if (!picked) return;
+
+      target.value.api = picked.name;
+      mobileImportContent[importType] = picked;
+
+      try {
+        createHistoryOptions(importType, picked.name);
+      } catch {
+        // do nothing
+      }
+
+      MessagePlugin.success(t('common.success'));
+      return;
+    }
+
     const resp = await window.electron.ipcRenderer.invoke(IPC_CHANNEL.FILE_SELECT_FILE_DIALOG, {});
     if (!isArray(resp) || isArrayEmpty(resp)) {
       MessagePlugin.warning(t('common.fail'));
@@ -463,7 +518,6 @@ const uploadFileEvent = async (importType: IDataImportType) => {
     }
 
     const path = resp[0];
-    const target = importType === DATA_IMPORT_TYPE.SIMPLE ? importSimpleFormData : importCompleteFormData;
     target.value.api = path;
 
     try {
