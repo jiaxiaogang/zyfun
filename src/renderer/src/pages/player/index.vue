@@ -2,7 +2,7 @@
   <div class="layout-player">
     <t-layout :class="[`${prefix}-layout`]">
       <t-header class="drag-region" :class="[`${prefix}-header`, active.headerPin ? 'pin' : '']">
-        <l-header :title="title" :browse="headerFormData.browse" @browse="handleBrowse" />
+        <l-header :title="title" :browse="headerFormData.browse" @browse="handleBrowse" @anthology="onAnthology" />
       </t-header>
       <t-layout :class="[`${prefix}-main`]">
         <t-content :class="[`${prefix}-content`]">
@@ -14,7 +14,7 @@
             </div>
           </div>
         </t-content>
-        <t-aside v-show="!active.aside" :class="[`${prefix}-aside`]">
+        <t-aside v-if="!isMobile" v-show="!active.aside" :class="[`${prefix}-aside`]">
           <div :class="[`${prefix}-aside-container`]">
             <component
               :is="currentAsideComponent"
@@ -31,6 +31,31 @@
         </t-aside>
       </t-layout>
     </t-layout>
+
+    <!-- Mobile: the desktop aside is width-hidden below 640px — the same
+         component lives in a right-side drawer instead, opened from the
+         header anthology button. -->
+    <t-drawer
+      v-if="isMobile"
+      v-model:visible="active.anthology"
+      placement="right"
+      size="85%"
+      :title="$t('pages.player.film.anthology')"
+      :footer="null"
+      class="anthology-drawer"
+    >
+      <component
+        :is="currentAsideComponent"
+        class="container-aside"
+        :store="playerStoreFormData"
+        :process="processFormData"
+        @barrage="updateBarrage"
+        @create="handleAnthologyCreate"
+        @pause="handlePlayerPause"
+        @seek="handlePlayerSeek"
+        @update="updateConf"
+      />
+    </t-drawer>
   </div>
 </template>
 <script setup lang="ts">
@@ -51,6 +76,8 @@ import type { IStorePlayer } from '@/config/player';
 import { t } from '@/locales';
 import { usePlayerStore } from '@/store';
 import type { IVideoProcess } from '@/types/player';
+import { isMobile } from '@/utils/platform';
+import { lockOrientation, unlockOrientation } from '@/utils/screenOrientation';
 
 import LHeader from './components/Header.vue';
 
@@ -88,6 +115,7 @@ const playerStoreFormData = computed<IStorePlayer>(() => storePlayer.$state);
 const active = ref({
   aside: false,
   headerPin: false,
+  anthology: false,
 });
 
 const title = computed(() => {
@@ -134,11 +162,45 @@ const setup = () => {
 };
 
 const dispose = () => {
+  // Leaving the player hands orientation control back to the system.
+  unlockOrientation();
   storePlayer.updateConfig({ status: false });
 };
 
 const toggleAside = () => {
   active.value.aside = !active.value.aside;
+};
+
+const onAnthology = () => {
+  active.value.anthology = true;
+};
+
+const handleAnthologyCreate = (item: IMultiPlayerOptions & { skipAd?: boolean }) => {
+  handlePlayerCreate(item);
+  // Picked an episode from the drawer — dismiss it so the video shows.
+  active.value.anthology = false;
+};
+
+// Real-device feedback: entering fullscreen on a wide video should rotate
+// to landscape; vertical videos keep the current orientation. Re-bound on
+// every create because a new adapter brings a new player instance.
+let fullscreenOrientation: { art: any; handler: (state: boolean) => void } | null = null;
+
+const bindFullscreenOrientation = () => {
+  const art = playerRef.value?.instance?.() as any;
+  if (!art || fullscreenOrientation?.art === art) return;
+
+  const handler = (state: boolean) => {
+    const video = art.video as HTMLVideoElement | undefined;
+    if (state && video && video.videoWidth > video.videoHeight) {
+      lockOrientation('landscape');
+    } else {
+      unlockOrientation();
+    }
+  };
+
+  art.on('fullscreen', handler);
+  fullscreenOrientation = { art, handler };
 };
 
 const handleBrowse = (val: boolean) => {
@@ -187,6 +249,7 @@ const handlePlayerCreate = async (
     };
     playerFormData.value = merge(playerFormData.value, finalItem);
     await playerRef.value?.create(playerFormData.value, player.type, mode);
+    bindFullscreenOrientation();
   }
 };
 

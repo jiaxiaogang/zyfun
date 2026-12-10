@@ -1,6 +1,13 @@
 <template>
   <t-config-provider :global-config="getComponentsLocale">
-    <router-view />
+    <!-- Cache the app layout across top-level round-trips: on mobile the
+         player is an in-app route, and without this cache going back from
+         /player would remount the layout and drop every page's state. -->
+    <router-view v-slot="{ Component }">
+      <keep-alive :include="['BaseLayout']">
+        <component :is="Component" />
+      </keep-alive>
+    </router-view>
     <disclaimer-view type="init" />
   </t-config-provider>
 </template>

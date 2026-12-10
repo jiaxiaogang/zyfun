@@ -12,6 +12,13 @@
       <span class="txthide txthide1">{{ titleFormData }}</span>
     </div>
     <div class="right system-functions">
+      <!-- Mobile: the episode aside is width-hidden below 640px, so the
+           anthology button opens it as a drawer instead. -->
+      <div v-if="isMobile" class="system-function no-drag-region">
+        <t-button theme="default" shape="square" class="anthology-button" @click="emit('anthology')">
+          <template #icon><view-module-icon /></template>
+        </t-button>
+      </div>
       <div class="system-function no-drag-region">
         <t-button theme="default" shape="square" class="browse-button" @click="handleBrowse">
           <template #icon>
@@ -27,7 +34,7 @@
 <script setup lang="ts">
 import { APP_NAME } from '@shared/config/appInfo';
 import { IPC_CHANNEL } from '@shared/config/ipcChannel';
-import { BrowseIcon, BrowseOffIcon, HomeIcon } from 'tdesign-icons-vue-next';
+import { BrowseIcon, BrowseOffIcon, HomeIcon, ViewModuleIcon } from 'tdesign-icons-vue-next';
 import { onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
@@ -47,7 +54,7 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(['browse']);
+const emit = defineEmits(['browse', 'anthology']);
 
 const router = useRouter();
 
@@ -75,7 +82,13 @@ const setup = () => {
 
 const handleBackMain = () => {
   if (isMobile) {
-    // No separate main window on Android — go back to the film route.
+    // No separate main window on Android — go back to the previous page
+    // (state is preserved by the root keep-alive); fall back to the film
+    // route when there is no in-app history left.
+    if (window.history.length <= 1) {
+      router.push({ path: '/film' });
+      return;
+    }
     router.back();
     return;
   }

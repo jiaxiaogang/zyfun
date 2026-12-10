@@ -1,7 +1,7 @@
 <template>
   <div class="system-controls">
     <t-button
-      v-if="!isFilter('pin')"
+      v-if="!isMobile && !isFilter('pin')"
       theme="default"
       shape="square"
       class="control-button control-button__pin"
@@ -13,7 +13,7 @@
       </template>
     </t-button>
 
-    <template v-if="!isMacOS">
+    <template v-if="!isMacOS && !isMobile">
       <t-button
         v-if="!isFilter('min')"
         theme="default"
@@ -36,17 +36,18 @@
           <rectangle-icon v-else :style="{ widh: '14px', height: '14px' }" />
         </template>
       </t-button>
-
-      <t-button
-        v-if="!isFilter('close')"
-        theme="default"
-        shape="square"
-        class="control-button control-button__close"
-        @click="handleCloseWindow"
-      >
-        <template #icon><close-icon /></template>
-      </t-button>
     </template>
+
+    <!-- Mobile: no window to close — leave the player route instead. -->
+    <t-button
+      v-if="!isFilter('close')"
+      theme="default"
+      shape="square"
+      class="control-button control-button__close"
+      @click="isMobile ? router.back() : handleCloseWindow()"
+    >
+      <template #icon><close-icon /></template>
+    </t-button>
   </div>
 </template>
 <script setup lang="ts">
@@ -64,8 +65,12 @@ const props = defineProps({
 import { IPC_CHANNEL } from '@shared/config/ipcChannel';
 import { CloseIcon, CopyIcon, PinFilledIcon, PinIcon, RectangleIcon, RemoveIcon } from 'tdesign-icons-vue-next';
 import { onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
 
+import { isMobile } from '@/utils/platform';
 import { isMacOS } from '@/utils/systemInfo';
+
+const router = useRouter();
 
 const active = ref({
   isPinned: false,

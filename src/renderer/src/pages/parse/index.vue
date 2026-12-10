@@ -67,6 +67,7 @@ import { AppIcon, ChevronLeftIcon, ChevronRightIcon, RotateIcon } from 'tdesign-
 import { MessagePlugin } from 'tdesign-vue-next';
 import { getDomain } from 'tldts';
 import { computed, nextTick, onActivated, onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
 
 import { fetchAnalyzeActive, fetchParse } from '@/api/parse';
 import CommonNav from '@/components/common-nav/index.vue';
@@ -78,6 +79,7 @@ import { useHistory } from '@/hooks/useHistory';
 import { t } from '@/locales';
 import { usePlayerStore, useSettingStore } from '@/store';
 import emitter from '@/utils/emitter';
+import { isMobile } from '@/utils/platform';
 
 interface IParse {
   api: string;
@@ -87,6 +89,7 @@ interface IParse {
 
 const storePlayer = usePlayerStore();
 const storeSetting = useSettingStore();
+const router = useRouter();
 
 const searchValue = ref('');
 const currentUrl = ref('about:blank');
@@ -222,6 +225,12 @@ const playWithInternalPlayer = async (item: IParse, active: IModels['analyze']) 
       },
     },
   });
+
+  if (isMobile) {
+    // No multi-window on Android — the player is an in-app route.
+    router.push({ path: '/player' });
+    return;
+  }
 
   window.electron.ipcRenderer.invoke(IPC_CHANNEL.WINDOW_PLAYER);
 };

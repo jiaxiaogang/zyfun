@@ -25,6 +25,12 @@ import LayoutContent from './components/LayoutContent.vue';
 import LayoutHeader from './components/LayoutHeader.vue';
 import LayoutSideNav from './components/LayoutSideNav.vue';
 import TabBar from './components/TabBar.vue';
+
+// Named so App.vue's root keep-alive can cache this layout across
+// top-level round-trips (the mobile in-app player route).
+defineOptions({
+  name: 'BaseLayout',
+});
 </script>
 <style lang="less" scoped>
 @import '@/style/layout.less';
