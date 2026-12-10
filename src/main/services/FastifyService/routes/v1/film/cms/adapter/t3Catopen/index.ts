@@ -46,7 +46,9 @@ class T3CatopenAdapter {
     if (!this.pool) {
       const uri = join(import.meta.dirname, 'film_cms_adapter_t3_catopen_worker.js');
       this.pool = workerpool.pool(uri, {
-        workerType: 'process',
+        // Threads so the pool also works on the embedded mobile runtime
+        // (child_process.fork is unavailable there).
+        workerType: 'thread',
         maxWorkers: 1,
         forkOpts: { silent: true },
       });

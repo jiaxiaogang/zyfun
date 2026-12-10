@@ -327,7 +327,10 @@ class PluginService {
 
           pool = workerpool.pool({
             maxWorkers: this.maxWorkers,
-            workerType: 'process',
+            // Threads so the pool also works on the embedded mobile
+            // runtime (child_process.fork is unavailable there); the
+            // module manager does its own process.chdir per entry.
+            workerType: 'thread',
             forkOpts: {
               cwd: entryBasePath,
             },

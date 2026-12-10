@@ -39,7 +39,9 @@ class T3DrpyAdapter {
   private async execCtx<T extends ICmsMethodName>(type: T, options?: ICmsParams[T]): Promise<ICmsResultCustom[T]> {
     if (!this.pool) {
       this.pool = workerpool.pool(join(import.meta.dirname, 'film_cms_adapter_t3_drpy_worker.js'), {
-        workerType: 'process',
+        // Threads so the pool also works on the embedded mobile runtime
+        // (child_process.fork is unavailable there).
+        workerType: 'thread',
         maxWorkers: 1,
         forkOpts: { silent: true },
       });
