@@ -6,8 +6,10 @@
       <player-show class="system-function no-drag-region" />
     </div>
     <div class="right system-functions">
-      <quick-menu :filter="quickMenuFilter" class="system-functions no-drag-region" />
-      <system-control :filter="systemControlFilter" class="system-function no-drag-region" />
+      <!-- Window controls and the quick menu are desktop-only affordances;
+           on Android the tab bar hosts navigation instead. -->
+      <quick-menu v-if="!isMobile" :filter="quickMenuFilter" class="system-functions no-drag-region" />
+      <system-control v-if="!isMobile" :filter="systemControlFilter" class="system-function no-drag-region" />
     </div>
   </div>
 </template>
@@ -20,6 +22,7 @@ import RouterControl from '@/components/router-control/index.vue';
 import SearchPanel from '@/components/search-panel/index.vue';
 import SystemControl from '@/components/system-control/index.vue';
 import { prefix } from '@/config/global';
+import { isMobile } from '@/utils/platform';
 
 const routerControlFilter = ref([]);
 const quickMenuFilter = ref(['language', 'skin', 'setting', 'lab']);
