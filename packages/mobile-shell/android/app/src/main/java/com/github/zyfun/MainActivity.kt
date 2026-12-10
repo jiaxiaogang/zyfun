@@ -1,8 +1,10 @@
 package com.github.zyfun
 
+import android.content.pm.ApplicationInfo
 import android.content.res.Resources
 import android.os.Bundle
 import android.util.Log
+import android.webkit.WebView
 import com.getcapacitor.BridgeActivity
 import java.lang.reflect.Method
 
@@ -21,6 +23,11 @@ class MainActivity : BridgeActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Debug builds only: expose the WebView for chrome://inspect so the
+        // mobile DOM can be inspected over adb.
+        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            WebView.setWebContentsDebuggingEnabled(true)
+        }
         startEmbeddedNode()
     }
 
