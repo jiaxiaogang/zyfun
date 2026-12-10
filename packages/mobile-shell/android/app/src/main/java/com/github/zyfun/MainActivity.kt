@@ -5,6 +5,7 @@ import android.content.res.Resources
 import android.os.Bundle
 import android.util.Log
 import android.webkit.WebView
+import androidx.activity.OnBackPressedCallback
 import com.getcapacitor.BridgeActivity
 import java.lang.reflect.Method
 
@@ -29,6 +30,26 @@ class MainActivity : BridgeActivity() {
             WebView.setWebContentsDebuggingEnabled(true)
         }
         startEmbeddedNode()
+        setupBackNavigation()
+    }
+
+    /**
+     * The gesture back button walks the WebView history first: the SPA keeps
+     * its pages in that history, and the renderer preserves their state via
+     * keep-alive, so back means "previous page". Only at the first entry
+     * (nothing left to go back to) does it leave the app.
+     */
+    private fun setupBackNavigation() {
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val webView = bridge.webView
+                if (webView.canGoBack()) {
+                    webView.goBack()
+                } else {
+                    finish()
+                }
+            }
+        })
     }
 
     private fun startEmbeddedNode() {

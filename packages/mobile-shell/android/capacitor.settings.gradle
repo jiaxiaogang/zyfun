@@ -2,5 +2,8 @@
 include ':capacitor-android'
 project(':capacitor-android').projectDir = new File('../../../node_modules/.pnpm/@capacitor+android@8.6.3_@capacitor+core@8.6.3/node_modules/@capacitor/android/capacitor')
 
+include ':capacitor-screen-orientation'
+project(':capacitor-screen-orientation').projectDir = new File('../../../node_modules/.pnpm/@capacitor+screen-orientation@8.0.2_@capacitor+core@8.6.3/node_modules/@capacitor/screen-orientation/android')
+
 include ':capacitor-nodejs'
 project(':capacitor-nodejs').projectDir = new File('../../../node_modules/.pnpm/capacitor-nodejs@https+++gh-proxy.com+https+++github.com+hampoelz+capacitor-nodejs+rele_2375b045169a523f5a417607441ecaf7/node_modules/capacitor-nodejs/android')
