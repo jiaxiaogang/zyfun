@@ -1,0 +1,27 @@
+{
+  "name": "@zy/mobile-backend",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "zyfun mobile backend bundle for embedded Node.js runtime (nodejs-mobile)",
+  "main": "dist/main.mjs",
+  "engines": {
+    "node": ">=24.11.1"
+  },
+  "scripts": {
+    "build": "node scripts/esbuild.mjs",
+    "start": "node dist/main.mjs"
+  },
+  "dependencies": {
+    "@fastify/cors": "^11.2.0",
+    "axios": "^1.18.1",
+    "drizzle-orm": "rc",
+    "fastify": "^5.8.5",
+    "sync-fetch": "^0.6.0",
+    "workerpool": "^10.0.2"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.4",
+    "esbuild": "^0.25.0"
+  }
+}
