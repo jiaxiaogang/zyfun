@@ -64,6 +64,9 @@ export const importCompleteSchema = {
   body: Type.Object({
     api: Type.String({ description: 'api' }),
     putType: Type.String({ enum: dataPutTypes, description: 'put type' }),
+    // Mobile (Android) file picks arrive as raw content — a content:// URI
+    // is unreadable from the embedded Node process.
+    content: Type.Optional(Type.String({ description: 'raw file content' })),
   }),
   response: {
     200: Type.Object(
@@ -88,6 +91,7 @@ export const importSimpleSchema = {
     api: Type.String({ description: 'api' }),
     putType: Type.String({ enum: dataPutTypes, description: 'put type' }),
     remoteType: Type.String({ enum: dataRemoteTypes, description: 'remote type' }),
+    content: Type.Optional(Type.String({ description: 'raw file content' })),
   }),
   response: {
     200: Type.Object(

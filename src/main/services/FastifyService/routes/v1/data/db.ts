@@ -84,10 +84,10 @@ const api: FastifyPluginAsync = async (fastify): Promise<void> => {
     },
     async (req, reply) => {
       try {
-        const { api, putType } = req.body as { api: string; putType: IDataPutType };
+        const { api, putType, content } = req.body as { api: string; putType: IDataPutType; content?: string };
         const method = putType === DATA_PUT_TYPE.ADDITIONAL ? 'add' : 'set';
 
-        const data = await convertCompleteToStandard(api);
+        const data = await convertCompleteToStandard(api, content);
         if (putType === DATA_PUT_TYPE.ADDITIONAL) delete data.setting;
         if (isObjectEmpty(data) || Object.keys(data).every((k) => isArrayEmpty(data[k]))) {
           return reply
@@ -120,14 +120,15 @@ const api: FastifyPluginAsync = async (fastify): Promise<void> => {
     },
     async (req, reply) => {
       try {
-        const { api, putType, remoteType } = req.body as {
+        const { api, putType, remoteType, content } = req.body as {
           api: string;
           putType: IDataPutType;
           remoteType: IDataSimpleType;
+          content?: string;
         };
         const method = putType === DATA_PUT_TYPE.ADDITIONAL ? 'add' : 'set';
 
-        const data = await convertSimpleToStandard(api, remoteType);
+        const data = await convertSimpleToStandard(api, remoteType, content);
         if (putType === DATA_PUT_TYPE.ADDITIONAL) delete data.setting;
         if (isObjectEmpty(data) || Object.keys(data).every((k) => isArrayEmpty(data[k]))) {
           return reply

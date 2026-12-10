@@ -570,7 +570,11 @@ const contentToStandard = (config: IDbStore): Partial<IDbStore> => {
   return data;
 };
 
-const getContent = async (path: string): Promise<string> => {
+const getContent = async (path: string, raw?: string): Promise<string> => {
+  // Mobile picks pass the file content directly: a content:// URI is
+  // unreadable from this process.
+  if (!isNil(raw) && !isStrEmpty(raw)) return raw;
+
   let content: string = '';
 
   try {
@@ -588,8 +592,8 @@ const getContent = async (path: string): Promise<string> => {
   return content;
 };
 
-export const convertCompleteToStandard = async (path: string) => {
-  const text = await getContent(path);
+export const convertCompleteToStandard = async (path: string, raw?: string) => {
+  const text = await getContent(path, raw);
   if (isNil(text) || isStrEmpty(text) || !isJsonStr(text)) return {};
 
   const content: Record<string, any> = jsonStrToObj(text);
@@ -599,8 +603,8 @@ export const convertCompleteToStandard = async (path: string) => {
   return res;
 };
 
-export const convertSimpleToStandard = async (path: string, remoteType: IDataSimpleType) => {
-  let text = await getContent(path);
+export const convertSimpleToStandard = async (path: string, remoteType: IDataSimpleType, raw?: string) => {
+  let text = await getContent(path, raw);
   if (isNil(text) || isStrEmpty(text)) return {};
 
   if (remoteType !== DATA_SIMPLE_TYPE.CATVOD) text = tvboxDecryption(text as string);
