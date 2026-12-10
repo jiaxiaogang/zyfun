@@ -151,7 +151,12 @@ export class FastifyService {
     // Register CORS
     await this.server!.register(fastifyCors, {
       methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-      origin: '*',
+      // Reflect the request origin and allow credentials: the renderer's
+      // axios sends withCredentials, and browsers reject a wildcard ACAO
+      // on credentialed requests (mobile WebView hits this on every
+      // preflighted POST).
+      origin: true,
+      credentials: true,
     });
 
     // Register multipart
