@@ -105,4 +105,42 @@ if (!cmake.includes('CMAKE_CXX_STANDARD')) {
   writeFileSync(cmakeFile, cmake);
 }
 
-console.log('[patch-runtime] done: libnode v24 in place, abiFilters arm64-v8a, cmake C++20');
+// Skip the unconditional per-start asset re-extraction: the stock plugin
+// re-copies the whole node project from APK assets on EVERY engine start
+// (only the delete is update-gated), which costs ~50MB of copying per
+// launch and stomps files pushed by scripts/push-node.mjs. With the patch,
+// an existing, non-updated install keeps its extracted project — app
+// updates still trigger a fresh extract via the isAppUpdated() branch.
+const nodeJsJava = join(
+  shellDir,
+  'node_modules',
+  'capacitor-nodejs',
+  'android',
+  'src',
+  'main',
+  'java',
+  'net',
+  'hampoelz',
+  'capacitor',
+  'nodejs',
+  'CapacitorNodeJS.java',
+);
+let java = readFileSync(nodeJsJava, 'utf8');
+if (!java.includes('[zyfun patch]')) {
+  java = java.replace(
+    'private boolean copyNodeProjectFromAPK(String projectDir, String projectPath, String modulesPath) {',
+    [
+      'private boolean copyNodeProjectFromAPK(String projectDir, String projectPath, String modulesPath) {',
+      '        // [zyfun patch] An existing project of an un-updated app is kept as-is:',
+      '        // avoids re-copying ~50MB of assets on every start and lets',
+      '        // scripts/push-node.mjs overwrite the extracted project for fast',
+      '        // debug iteration.',
+      '        if (FileOperations.ExistsPath(projectPath) && !isAppUpdated()) {',
+      '            return true;',
+      '        }',
+    ].join('\n'),
+  );
+  writeFileSync(nodeJsJava, java);
+}
+
+console.log('[patch-runtime] done: libnode v24, abiFilters arm64-v8a, cmake C++20, asset-copy skip patch');

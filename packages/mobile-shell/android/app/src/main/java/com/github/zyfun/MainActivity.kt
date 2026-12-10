@@ -32,7 +32,7 @@ class MainActivity : BridgeActivity() {
         started = true
 
         try {
-            val plugin = bridge.getPlugin("CapacitorNodeJS")
+            val plugin = bridge.getPlugin("CapacitorNodeJS").instance
             val implField = plugin.javaClass.getDeclaredField("implementation")
             implField.isAccessible = true
             val impl = implField.get(plugin)
