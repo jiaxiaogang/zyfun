@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>zyfun M0 POC</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: system-ui, sans-serif;
+      }
+      body {
+        margin: 16px;
+        font-size: 14px;
+      }
+      button {
+        font-size: 15px;
+        padding: 10px 16px;
+        margin: 4px 4px 12px 0;
+      }
+      pre {
+        background: #1b1b1f;
+        color: #d6e4ff;
+        padding: 10px;
+        overflow: auto;
+        max-height: 300px;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      td,
+      th {
+        border: 1px solid #444;
+        padding: 4px 6px;
+        text-align: left;
+      }
+      .PASS {
+        color: #7ddf64;
+      }
+      .FAIL {
+        color: #ff7b72;
+      }
+      #status {
+        font-weight: bold;
+        margin-bottom: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <h3>zyfun M0 POC — embedded Node + loopback</h3>
+    <div id="status">idle</div>
+    <button id="start">Start Node engine</button>
+    <button id="matrix" disabled>Fetch capability matrix</button>
+    <button id="sync" disabled>Sync-bridge probe</button>
+    <table id="results"></table>
+    <pre id="log"></pre>
+    <script>
+      // No bundler in the POC shell: the Capacitor native bridge injects
+      // window.Capacitor, and plugin calls go through the legacy proxy API.
+      const log = (line) => {
+        document.getElementById('log').textContent += line + '\n';
+      };
+      const setStatus = (text) => {
+        document.getElementById('status').textContent = text;
+      };
+      const API = 'http://127.0.0.1:9978';
+
+      const nodejs = () => window.Capacitor.Plugins.CapacitorNodeJS;
+
+      document.getElementById('start').onclick = async () => {
+        try {
+          setStatus('starting node engine…');
+          // NOTE: deliberately NOT awaited — the plugin resolves start() only
+          // after node::Start returns, which never happens for a long-running
+          // server. Readiness is polled over HTTP instead.
+          nodejs()
+            .start({})
+            .catch((error) => log('start rejected: ' + error));
+          for (let i = 0; i < 60; i++) {
+            try {
+              const res = await fetch(`${API}/ping`);
+              if (res.ok) {
+                setStatus(`fastify reachable after ${i + 1} poll(s) — loopback OK`);
+                document.getElementById('matrix').disabled = false;
+                document.getElementById('sync').disabled = false;
+                log(JSON.stringify(await res.json()));
+                return;
+              }
+            } catch {}
+            await new Promise((r) => setTimeout(r, 1000));
+          }
+          setStatus('engine started but /ping unreachable after 60s');
+        } catch (error) {
+          setStatus('start failed');
+          log('start error: ' + error);
+        }
+      };
+
+      document.getElementById('matrix').onclick = async () => {
+        try {
+          const res = await fetch(`${API}/capabilities`);
+          const data = await res.json();
+          const rows = Array.isArray(data) ? data : data.results || [];
+          renderTable(rows);
+          log(`node ${data.node} on ${data.platform}${rows.length ? '' : ' — matrix still running'}`);
+        } catch (error) {
+          log('matrix error: ' + error);
+        }
+      };
+
+      document.getElementById('sync').onclick = async () => {
+        try {
+          const res = await fetch(`${API}/sync-test?url=https://example.com`);
+          const data = await res.json();
+          log('sync-test: HTTP ' + res.status + ' → ' + JSON.stringify(data).slice(0, 300));
+        } catch (error) {
+          log('sync-test error: ' + error);
+        }
+      };
+
+      const renderTable = (rows) => {
+        const table = document.getElementById('results');
+        table.innerHTML =
+          '<tr><th>status</th><th>name</th><th>detail</th></tr>' +
+          rows
+            .map(
+              (r) =>
+                `<tr><td class="${r.status}">${r.status}</td><td>${r.name}</td><td>${(r.detail || '').slice(0, 120)}</td></tr>`,
+            )
+            .join('');
+      };
+
+      // POC: kick off automatically so emulator runs need no interaction.
+      document.getElementById('start').click();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "name": "@zy/mobile-shell",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Capacitor Android shell hosting the embedded Node.js POC (M0). WebView UI validates the loopback to the Fastify server started by the hampoelz/capacitor-nodejs plugin.",
+  "scripts": {
+    "postinstall": "node scripts/patch-runtime.mjs",
+    "sync:node": "node scripts/sync-node.mjs",
+    "cap:add": "npx cap add android",
+    "cap:sync": "npx cap sync android",
+    "android:build": "cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
+    "capacitor-nodejs": "https://gh-proxy.com/https://github.com/hampoelz/capacitor-nodejs/releases/download/v1.0.0-beta.10/capacitor-nodejs.tgz"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.3"
+  }
+}

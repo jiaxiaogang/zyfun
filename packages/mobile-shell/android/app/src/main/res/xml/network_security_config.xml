@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  M0 POC: the WebView must reach the embedded Fastify server on the loopback
+  interface, which is cleartext HTTP. Android 9+ blocks cleartext by default,
+  so allow it for 127.0.0.1 only. Outbound HTTPS traffic is unaffected.
+-->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+</network-security-config>
