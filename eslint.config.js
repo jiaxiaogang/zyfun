@@ -105,7 +105,9 @@ export default antfu(
 
       rules: {
         'vue/component-name-in-template-casing': ['error', 'kebab-case'],
-        'vue/custom-event-name-casing': ['error', 'kebab-case'],
+        // v-model events (update:*) must stay camelCase per Vue's v-model
+        // argument mechanics — exempting them from kebab-case naming.
+        'vue/custom-event-name-casing': ['error', 'kebab-case', { ignores: ['/^update:/'] }],
         'vue/block-order': [
           'error',
           {
@@ -136,6 +138,8 @@ export default antfu(
       },
     },
     globalIgnores([
+      // Standalone demo outside the pnpm workspace (own deps/config).
+      'packages/crypto/example',
       '**/snapshot*',
       '**/dist',
       '**/out',
