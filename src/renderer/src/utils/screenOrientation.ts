@@ -44,3 +44,15 @@ export const unlockOrientation = async (): Promise<void> => {
     console.warn('unlockOrientation failed:', error);
   }
 };
+
+/**
+ * Hide/show the Android system bars. The HTML5 fullscreen API only spans
+ * the WebView viewport — without this the status and navigation bars keep
+ * eating into the picture, so "fullscreen" renders letterboxed inside the
+ * remaining space. `zyfunNative` is a tiny addJavascriptInterface bridge
+ * installed by the shell's MainActivity (absent on desktop).
+ */
+export const setSystemBarsHidden = (hidden: boolean): void => {
+  if (!isMobile) return;
+  (window as any).zyfunNative?.setImmersive?.(hidden);
+};

@@ -77,7 +77,7 @@ import { t } from '@/locales';
 import { usePlayerStore } from '@/store';
 import type { IVideoProcess } from '@/types/player';
 import { isMobile } from '@/utils/platform';
-import { lockOrientation, unlockOrientation } from '@/utils/screenOrientation';
+import { lockOrientation, setSystemBarsHidden, unlockOrientation } from '@/utils/screenOrientation';
 
 import LHeader from './components/Header.vue';
 
@@ -162,8 +162,9 @@ const setup = () => {
 };
 
 const dispose = () => {
-  // Leaving the player hands orientation control back to the system.
+  // Leaving the player hands orientation and the system bars back.
   unlockOrientation();
+  setSystemBarsHidden(false);
   storePlayer.updateConfig({ status: false });
 };
 
@@ -197,6 +198,9 @@ const bindFullscreenOrientation = () => {
     } else {
       unlockOrientation();
     }
+    // The WebView fullscreen leaves the system bars in place — drop them
+    // for the real fullscreen picture, restore on exit.
+    setSystemBarsHidden(state);
   };
 
   art.on('fullscreen', handler);

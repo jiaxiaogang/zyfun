@@ -4,8 +4,11 @@ import android.content.pm.ApplicationInfo
 import android.content.res.Resources
 import android.os.Bundle
 import android.util.Log
+import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.getcapacitor.BridgeActivity
 import java.lang.reflect.Method
 
@@ -31,6 +34,34 @@ class MainActivity : BridgeActivity() {
         }
         startEmbeddedNode()
         setupBackNavigation()
+        setupNativeBridge()
+    }
+
+    /**
+     * Tiny JS-accessible bridge for player chrome the WebView cannot reach:
+     * the HTML5 fullscreen API only spans the WebView viewport, so hiding
+     * the system bars (real fullscreen) must happen on the native side.
+     * Called from the renderer when the player enters/exits fullscreen.
+     */
+    private fun setupNativeBridge() {
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+
+        val nativeBridge = object : Any() {
+            @JavascriptInterface
+            fun setImmersive(enable: Boolean) {
+                runOnUiThread {
+                    if (enable) {
+                        controller.hide(WindowInsetsCompat.Type.systemBars())
+                        controller.systemBarsBehavior =
+                            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    } else {
+                        controller.show(WindowInsetsCompat.Type.systemBars())
+                    }
+                }
+            }
+        }
+
+        this.bridge.webView.addJavascriptInterface(nativeBridge, "zyfunNative")
     }
 
     /**
