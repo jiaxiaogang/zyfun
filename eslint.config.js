@@ -142,8 +142,10 @@ export default antfu(
       'packages/crypto/example',
       '**/snapshot*',
       '**/dist',
-      // Capacitor WebView build output (renderer mobile bundle).
+      // Capacitor WebView build output (renderer mobile bundle) and the
+      // synced copy inside the Android project (`npx cap sync android`).
       '**/www',
+      'packages/mobile-shell/android/app/src/main/assets',
       '**/out',
       '**/lib',
       '**/es',

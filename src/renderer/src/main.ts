@@ -2,7 +2,7 @@
 import { createApp } from 'vue';
 
 import { print as consolePrint } from '@/utils/console';
-import { installMobileBridge } from '@/utils/platform';
+import { ensureBackendReady, installMobileBridge, isMobile } from '@/utils/platform';
 import { dom as initDom } from '@/utils/setup';
 import App from './App.vue';
 import i18n from './locales';
@@ -12,13 +12,24 @@ import { store } from './store';
 import '@/style/index.less';
 import 'tdesign-vue-next/es/style/index.css';
 
-installMobileBridge();
-initDom();
-consolePrint();
+const bootstrap = async (): Promise<void> => {
+  installMobileBridge();
 
-const app = createApp(App);
-app.use(store);
-app.use(router);
-app.use(i18n);
+  if (isMobile) {
+    // WebView and Node start in parallel on Android — hold the boot
+    // screen until the embedded backend answers health checks.
+    await ensureBackendReady();
+  }
 
-app.mount('#app').$nextTick(window.removeLoading);
+  initDom();
+  consolePrint();
+
+  const app = createApp(App);
+  app.use(store);
+  app.use(router);
+  app.use(i18n);
+
+  app.mount('#app').$nextTick(window.removeLoading);
+};
+
+void bootstrap();

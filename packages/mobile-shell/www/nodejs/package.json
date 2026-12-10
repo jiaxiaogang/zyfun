@@ -1,8 +1,0 @@
-{
-  "name": "zyfun-nodejs-project",
-  "version": "0.0.1",
-  "private": true,
-  "type": "module",
-  "main": "dist/main.mjs",
-  "description": "Embedded Node project copied into APK assets by scripts/sync-node.mjs. The `main` field is the entry the capacitor-nodejs plugin launches."
-}

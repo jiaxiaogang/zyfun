@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">zyfun-mobile-poc</string>
-    <string name="title_activity_main">zyfun-mobile-poc</string>
-    <string name="package_name">fun.zy.mobile.poc</string>
-    <string name="custom_url_scheme">fun.zy.mobile.poc</string>
+    <string name="app_name">zyfun</string>
+    <string name="title_activity_main">zyfun</string>
+    <string name="package_name">com.github.zyfun</string>
+    <string name="custom_url_scheme">com.github.zyfun</string>
 </resources>

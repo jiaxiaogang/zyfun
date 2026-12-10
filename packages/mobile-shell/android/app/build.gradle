@@ -1,10 +1,11 @@
 apply plugin: 'com.android.application'
+apply plugin: 'kotlin-android'
 
 android {
-    namespace = "fun.zy.mobile.poc"
+    namespace = "com.github.zyfun"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "fun.zy.mobile.poc"
+        applicationId "com.github.zyfun"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

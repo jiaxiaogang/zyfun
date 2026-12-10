@@ -1,0 +1,70 @@
+package com.github.zyfun
+
+import android.content.res.Resources
+import android.os.Bundle
+import android.util.Log
+import com.getcapacitor.BridgeActivity
+import java.lang.reflect.Method
+
+/**
+ * Starts the embedded Node.js backend before/independently of the WebView.
+ *
+ * The capacitor-nodejs plugin keeps its engine handle (`implementation`)
+ * private and its start API is only exposed through a JS plugin call, so
+ * the shell reaches it via reflection against the pinned plugin version
+ * (v1.0.0-beta.10). Native startup keeps the backend alive even when the
+ * WebView misbehaves, and lets Kotlin inject the launch env the backend
+ * shims expect (ZYFUN_FILES_DIR / ZYFUN_LOCALE) — plugin `startMode` stays
+ * `manual` so the plugin never auto-starts a second, env-less engine.
+ */
+class MainActivity : BridgeActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        startEmbeddedNode()
+    }
+
+    private fun startEmbeddedNode() {
+        // Process-level guard: on activity recreation (config change not
+        // covered by the manifest `configChanges` list) the plugin instance
+        // is rebuilt and would happily start a second engine.
+        if (started) return
+        started = true
+
+        try {
+            val plugin = bridge.getPlugin("CapacitorNodeJS")
+            val implField = plugin.javaClass.getDeclaredField("implementation")
+            implField.isAccessible = true
+            val impl = implField.get(plugin)
+
+            val startEngine: Method = impl.javaClass.getDeclaredMethod(
+                "startEngine",
+                com.getcapacitor.PluginCall::class.java,
+                String::class.java,
+                String::class.java,
+                Array<String>::class.java,
+                Map::class.java,
+            )
+            startEngine.isAccessible = true
+
+            val env = mapOf(
+                // Backend base dir (path shim) and device locale (AppLocale shim).
+                "ZYFUN_FILES_DIR" to filesDir.absolutePath,
+                "ZYFUN_LOCALE" to Resources.getSystem().configuration.locales[0].toLanguageTag(),
+            )
+
+            // call=null: the plugin only uses it to resolve/reject a JS
+            // PluginCall and falls back to logcat logging.
+            startEngine.invoke(impl, null, "nodejs", null, emptyArray<String>(), env)
+            Log.i(TAG, "embedded Node engine start requested")
+        } catch (error: Exception) {
+            started = false
+            Log.e(TAG, "failed to start the embedded Node engine", error)
+        }
+    }
+
+    companion object {
+        private const val TAG = "zyfun"
+        private var started = false
+    }
+}

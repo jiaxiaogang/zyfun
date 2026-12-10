@@ -11,6 +11,48 @@ export const isMobile: boolean = import.meta.env.VITE_MOBILE === '1' || !window.
 
 const noop = (): void => {};
 
+const BOOT_TIMEOUT_MS = 30_000; // first launch unpacks the Node project from APK assets
+const POLL_INTERVAL_MS = 500;
+const HEALTH_URL = `${import.meta.env.VITE_API_URL}/api/v1/system/health`;
+
+const bootStatus = (html: string): void => {
+  // Pre-mount boot screen — inline styles because no stylesheet is
+  // guaranteed to have loaded before the Vue app mounts.
+  const style =
+    'position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;' +
+    'gap:16px;font:14px system-ui;color:#888;background:#fff;';
+  document.getElementById('app')?.insertAdjacentHTML('beforeend', html.replace('<div ', `<div style="${style}" `));
+};
+
+/**
+ * On Android the WebView and the embedded Node backend start in parallel
+ * (unlike desktop, where Fastify is up before any window exists), so the
+ * SPA must wait for the backend before mounting. Resolves once
+ * /api/v1/system/health answers, replaces the boot DOM with a retry page
+ * and throws when the backend never comes up.
+ */
+export const ensureBackendReady = async (): Promise<void> => {
+  bootStatus('<div class="boot-status">加载中 / Loading…</div>');
+
+  const deadline = Date.now() + BOOT_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    try {
+      const res = await fetch(HEALTH_URL, { signal: AbortSignal.timeout(2_000) });
+      const body = await res.json();
+      if (res.ok && body?.code === 0) return;
+    } catch {
+      // backend not up yet — keep polling
+    }
+    await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+  }
+
+  bootStatus(
+    '<div class="boot-error">后台服务启动失败 / Backend failed to start' +
+      '<button type="button" style="padding:8px 24px;font-size:15px" onclick="location.reload()">重试 / Retry</button></div>',
+  );
+  throw new Error(`embedded backend not healthy: ${HEALTH_URL}`);
+};
+
 /**
  * Mobile builds run without a preload script, so `window.electron` is
  * undefined. Install a no-op bridge so the shared renderer code keeps
