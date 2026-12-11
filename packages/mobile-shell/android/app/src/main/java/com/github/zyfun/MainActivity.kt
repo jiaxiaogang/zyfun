@@ -175,27 +175,34 @@ class MainActivity : BridgeActivity() {
     }
 
     /**
-     * The gesture back button walks the WebView history first: the SPA keeps
-     * its pages in that history, and the renderer preserves their state via
-     * keep-alive, so back means "previous page". Only at the first entry
+     * The gesture back button first leaves HTML5 fullscreen (the player's
+     * standard Fullscreen API span), then walks the WebView history: the SPA
+     * keeps its pages in that history, and the renderer preserves their state
+     * via keep-alive, so back means "previous page". Only at the first entry
      * (nothing left to go back to) does it leave the app.
      *
      * The router runs in hash mode and navigates with pushState — same-
      * document entries that WebView.canGoBack() does not see, so ask the
      * SPA's history state instead (vue-router records a numeric position).
+     * The probe returns a number (evaluateJavascript hands numbers back as
+     * bare JSON): 1 = exited fullscreen, 2 = went back in history, 0 = exit.
      */
     private fun setupBackNavigation() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val webView = bridge.webView
                 webView.evaluateJavascript(
-                    "(function(){var s=window.history.state;" +
-                        "return !!(s&&typeof s.position==='number'&&s.position>0);})()",
+                    "(function(){var d=document;" +
+                        "var fe=d.fullscreenElement||d.webkitFullscreenElement;" +
+                        "if(fe){var exit=d.exitFullscreen||d.webkitExitFullscreen;" +
+                        "if(exit){try{exit.call(d);}catch(e){}}return 1;}" +
+                        "var s=window.history.state;" +
+                        "return (s&&typeof s.position==='number'&&s.position>0)?2:0;})()",
                 ) { result ->
-                    if (result == "true") {
-                        webView.evaluateJavascript("window.history.back()", null)
-                    } else {
-                        finish()
+                    when (result) {
+                        "1" -> Unit // ArtPlayer's fullscreen event restores bars/orientation.
+                        "2" -> webView.evaluateJavascript("window.history.back()", null)
+                        else -> finish()
                     }
                 }
             }

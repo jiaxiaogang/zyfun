@@ -151,7 +151,7 @@
 
       <!-- 分类频道:海报墙 + 无限加载 -->
       <template v-else>
-        <div class="g-grid g-grid--channel">
+        <div class="g-grid g-grid--channel" :class="{ 'g-grid--two': isShortChannel }">
           <div v-for="item in grid.list" :key="item.vod_id" class="g-card" @click="playEvent(item)">
             <div class="g-card-img">
               <t-image
@@ -265,7 +265,6 @@ import { useRouter } from 'vue-router';
 
 import { fetchCmsCategory, fetchCmsDetail, fetchCmsHome, fetchSiteActive, putSiteDefault } from '@/api/film';
 import { fetchHistoryPage, fetchStarPage } from '@/api/moment';
-import LazyBg from '@/components/lazy-bg/index.vue';
 import { emitterChannel } from '@/config/emitterChannel';
 import { attachContent } from '@/config/global';
 import { t } from '@/locales';
@@ -293,7 +292,12 @@ const SKELETON_ROW = [
 const router = useRouter();
 const storePlayer = usePlayerStore();
 
-const renderDefaultLazy = () => <LazyBg class="render-icon" />;
+// Neutral block while an image loads — the LazyBg logo reads as a broken asset.
+// Inline styles: the factory renders inside TDesign Image, where this SFC's
+// scoped class may not reach the VNode.
+const renderDefaultLazy = () => (
+  <div style={{ width: '100%', height: '100%', background: 'var(--td-bg-color-secondarycontainer)' }} />
+);
 
 const siteConfig = ref<{ default: IModels['site'] | null; list: Array<IModels['site']> }>({
   default: null,
@@ -302,6 +306,12 @@ const siteConfig = ref<{ default: IModels['site'] | null; list: Array<IModels['s
 const feedStatus = ref<'loading' | 'ready' | 'noConfig' | 'error'>('loading');
 const channels = ref<Array<{ id: string; name: string }>>([]);
 const activeChannel = ref(REC_TAG);
+// Short-drama cards carry long titles; two wider columns fit them without
+// horizontal overflow (the default three-column wall stayed for other channels).
+const isShortChannel = computed(() => {
+  const channel = channels.value.find((item) => item.id === activeChannel.value);
+  return !!channel?.name.includes('短剧');
+});
 
 const feed = ref<{
   hero: ICmsInfo | null;
@@ -707,7 +717,7 @@ const onSearchRecommend = () => {
   .home-scroll {
     flex: 1;
     min-height: 0;
-    overflow-y: auto;
+    overflow: hidden auto;
     overscroll-behavior: contain;
   }
 
@@ -868,7 +878,8 @@ const onSearchRecommend = () => {
 
   .g-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    // minmax(0, ...) stops long titles from widening a column past the screen.
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--td-comp-margin-l) var(--td-comp-margin-s);
     padding: 0 var(--td-comp-paddingLR-l);
 
@@ -876,7 +887,13 @@ const onSearchRecommend = () => {
       padding-top: var(--td-comp-paddingTB-s);
     }
 
+    &--two {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
     .g-card {
+      min-width: 0;
+
       .g-card-img {
         position: relative;
         aspect-ratio: 2 / 2.9;
