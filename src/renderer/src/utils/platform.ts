@@ -87,3 +87,40 @@ export const installMobileBridge = (): void => {
 
   window.removeLoading = noop;
 };
+
+// UTF-8-safe base64 — export payloads are JSON with non-latin1 chars and
+// btoa() alone chokes on those. Chunked because String.fromCharCode is
+// variadic and export files can exceed its argument limit.
+const utf8ToBase64 = (text: string): string => {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  const CHUNK_SIZE = 0x8000;
+  for (let i = 0; i < bytes.length; i += CHUNK_SIZE) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK_SIZE));
+  }
+  return btoa(binary);
+};
+
+/**
+ * Mobile counterpart of the Electron save dialog in FILE_SELECT_FILE_WRITE:
+ * hands the payload to the zyfunNative bridge, which opens the system SAF
+ * create-document picker and writes the bytes to the chosen location. The
+ * native side reports back through the fixed window.__zyfunSaveDone
+ * callback — one save at a time, like the single-shot desktop dialog.
+ * Resolves false when the bridge is missing or the user cancels.
+ */
+export const saveMobileFile = (name: string, text: string): Promise<boolean> =>
+  new Promise((resolve) => {
+    const native = (window as any).zyfunNative;
+    if (!native?.saveFile) {
+      resolve(false);
+      return;
+    }
+
+    (window as any).__zyfunSaveDone = (ok: boolean): void => {
+      delete (window as any).__zyfunSaveDone;
+      resolve(ok);
+    };
+
+    native.saveFile(name, utf8ToBase64(text));
+  });

@@ -3,10 +3,12 @@ package com.github.zyfun
 import android.content.pm.ApplicationInfo
 import android.content.res.Resources
 import android.os.Bundle
+import android.util.Base64
 import android.util.Log
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.getcapacitor.BridgeActivity
@@ -24,6 +26,38 @@ import java.lang.reflect.Method
  * `manual` so the plugin never auto-starts a second, env-less engine.
  */
 class MainActivity : BridgeActivity() {
+
+    // Payload of the save in flight — SAF hands back only the uri, so the
+    // bytes wait here between the JS call and the launcher result. Touched
+    // on the UI thread only.
+    private var pendingSaveBytes: ByteArray? = null
+
+    /**
+     * SAF "save as" for data export: the WebView cannot offer a save
+     * location picker (no Electron dialog, no File System Access API), so
+     * the renderer hands the payload to the [setupNativeBridge] bridge and
+     * the system create-document flow picks the destination. The result —
+     * or a cancelled dialog — is delivered back through the fixed
+     * window.__zyfunSaveDone JS callback.
+     */
+    private val saveFileLauncher =
+        registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+            val bytes = pendingSaveBytes
+            pendingSaveBytes = null
+
+            if (uri == null || bytes == null) {
+                notifySaveResult(false)
+                return@registerForActivityResult
+            }
+
+            val ok = try {
+                contentResolver.openOutputStream(uri)?.use { it.write(bytes) } != null
+            } catch (error: Exception) {
+                Log.e(TAG, "failed to write the exported file", error)
+                false
+            }
+            notifySaveResult(ok)
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -59,9 +93,41 @@ class MainActivity : BridgeActivity() {
                     }
                 }
             }
+
+            // Data export counterpart of setImmersive's player chrome: the
+            // Electron save dialog behind FILE_SELECT_FILE_WRITE does not
+            // exist on Android, so the export flow ships the JSON payload
+            // here and SAF's create-document picker chooses the target.
+            @JavascriptInterface
+            fun saveFile(name: String, base64: String) {
+                runOnUiThread {
+                    val bytes = try {
+                        Base64.decode(base64, Base64.DEFAULT)
+                    } catch (error: IllegalArgumentException) {
+                        Log.e(TAG, "invalid base64 payload for saveFile", error)
+                        notifySaveResult(false)
+                        return@runOnUiThread
+                    }
+
+                    pendingSaveBytes = bytes
+                    try {
+                        saveFileLauncher.launch(name)
+                    } catch (error: Exception) {
+                        Log.e(TAG, "failed to launch the save dialog", error)
+                        pendingSaveBytes = null
+                        notifySaveResult(false)
+                    }
+                }
+            }
         }
 
         this.bridge.webView.addJavascriptInterface(nativeBridge, "zyfunNative")
+    }
+
+    private fun notifySaveResult(ok: Boolean) {
+        runOnUiThread {
+            bridge.webView.evaluateJavascript("window.__zyfunSaveDone && window.__zyfunSaveDone($ok)", null)
+        }
     }
 
     /**

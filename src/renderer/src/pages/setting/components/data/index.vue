@@ -249,7 +249,7 @@ import { getSettingDetail, putSetting } from '@/api/setting';
 import { emitterChannel, emitterSource } from '@/config/emitterChannel';
 import { t } from '@/locales';
 import emitter from '@/utils/emitter';
-import { isMobile } from '@/utils/platform';
+import { isMobile, saveMobileFile } from '@/utils/platform';
 import { isMacOS } from '@/utils/systemInfo';
 
 const TABLE_OPTIONS = computed(() => [
@@ -540,12 +540,17 @@ const exportData = async () => {
 
     const resp = await dataDbExport({ type: keyList });
     const content = JSON.stringify(resp, null, 2);
+    const fileName = `zy_config_${toUnix()}.json`;
 
-    const { status: writeStatus } = await window.electron.ipcRenderer.invoke(
-      IPC_CHANNEL.FILE_SELECT_FILE_WRITE,
-      content,
-      { defaultPath: `zy_config_${toUnix()}.json` },
-    );
+    // No Electron save dialog on Android — the zyfunNative bridge opens
+    // the system create-document picker and writes the file there.
+    const writeStatus = isMobile
+      ? await saveMobileFile(fileName, content)
+      : (
+          await window.electron.ipcRenderer.invoke(IPC_CHANNEL.FILE_SELECT_FILE_WRITE, content, {
+            defaultPath: fileName,
+          })
+        ).status;
 
     if (writeStatus) MessagePlugin.success(t('common.success'));
     else MessagePlugin.warning(t('common.fail'));
