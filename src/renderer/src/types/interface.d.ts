@@ -3,6 +3,9 @@ import type { LocationQueryRaw, RouteRecordName } from 'vue-router';
 
 export interface RouteMeta {
   title?: string | Record<string, string>;
+  // Mobile tab-bar label override (e.g. film route is 片库 on mobile,
+  // 影视 on desktop) — same shape as title, only read by TabBar.
+  mobileTitle?: string | Record<string, string>;
   icon?: string;
   expanded?: boolean;
   orderNo?: number;

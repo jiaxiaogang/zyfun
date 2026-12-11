@@ -41,7 +41,9 @@ const items = computed<TabItem[]>(() => {
       menu.children.forEach((subMenu) => {
         result.push({
           path: `${menu.path}/${subMenu.path}`.replace(/\/\//, '/'),
-          title: subMenu.meta?.title,
+          // The mobile tab may read differently from the desktop menu
+          // (Film → 片库, Setting → 我的).
+          title: subMenu.meta?.mobileTitle ?? subMenu.meta?.title,
           icon: subMenu.meta?.icon,
           meta: subMenu.meta,
         } as TabItem);

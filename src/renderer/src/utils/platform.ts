@@ -20,7 +20,7 @@ const bootStatus = (html: string): void => {
   // guaranteed to have loaded before the Vue app mounts.
   const style =
     'position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;' +
-    'gap:16px;font:14px system-ui;color:#888;background:#fff;';
+    'gap:16px;font:14px system-ui;color:#9aa4b8;background:#0e1017;';
   document.getElementById('app')?.insertAdjacentHTML('beforeend', html.replace('<div ', `<div style="${style}" `));
 };
 
@@ -63,6 +63,12 @@ export const ensureBackendReady = async (): Promise<void> => {
  */
 export const installMobileBridge = (): void => {
   if (window.electron) return;
+
+  // The mobile app ships the cinema-dark look only: apply it before the
+  // Vue app mounts to avoid a light flash. The setting store keeps this
+  // value unless the user picks an explicit theme later (displayTheme
+  // resolves "system" to dark on mobile).
+  document.documentElement.setAttribute('theme-mode', 'dark');
 
   window.electron = {
     ipcRenderer: {

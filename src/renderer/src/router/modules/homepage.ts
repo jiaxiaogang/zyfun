@@ -6,9 +6,30 @@ export default [
   {
     path: '/',
     name: 'Base',
-    redirect: '/film',
+    redirect: isMobile ? '/home' : '/film',
     component: Layout,
     children: [
+      // Mobile home: the iQiyi-style recommendation feed (hero + channel
+      // tabs + horizontal rows). Desktop keeps /film as its entry — this
+      // route is folded out of the desktop build.
+      ...(isMobile
+        ? [
+            {
+              path: 'home',
+              name: 'Home',
+              meta: {
+                title: {
+                  'zh-CN': '首页',
+                  'zh-TW': '首頁',
+                  'en-US': 'Home',
+                },
+                icon: 'home',
+                orderNo: -1,
+              },
+              component: () => import('@/pages/home/index.vue'),
+            },
+          ]
+        : []),
       {
         path: 'film',
         name: 'Film',
@@ -17,6 +38,12 @@ export default [
             'zh-CN': '影视',
             'zh-TW': '影視',
             'en-US': 'Film',
+          },
+          // On mobile this route is the library tab behind the home feed.
+          mobileTitle: {
+            'zh-CN': '片库',
+            'zh-TW': '片庫',
+            'en-US': 'Library',
           },
           icon: 'movie-clapper',
         },
@@ -104,6 +131,12 @@ export default [
             'zh-CN': '设置',
             'zh-TW': '設置',
             'en-US': 'Setting',
+          },
+          // The mobile profile tab ("我的") — desktop keeps 设置.
+          mobileTitle: {
+            'zh-CN': '我的',
+            'zh-TW': '我的',
+            'en-US': 'Me',
           },
           icon: 'setting-1',
           position: 'bottom',

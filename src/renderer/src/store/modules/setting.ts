@@ -12,6 +12,7 @@ import type { IStoreSetting } from '@/config/setting';
 import SYSTEM_CONFIG from '@/config/setting';
 import i18n, { langCode } from '@/locales';
 import { store } from '@/store';
+import { isMobile } from '@/utils/platform';
 
 const state: IStoreSetting = cloneDeep(SYSTEM_CONFIG);
 
@@ -22,8 +23,11 @@ export const useSettingStore = defineStore('setting', {
       let theme = state.theme;
 
       if (theme === THEME.SYSTEM) {
-        const isDark = usePreferredDark();
-        theme = isDark.value ? THEME.DARK : THEME.LIGHT;
+        // The mobile WebView's prefers-color-scheme is unreliable (follows
+        // system dark settings, not the app), so "system" resolves to the
+        // cinema-dark look there. An explicit light/dark choice still wins.
+        const isDark = isMobile || usePreferredDark().value;
+        theme = isDark ? THEME.DARK : THEME.LIGHT;
       }
 
       return theme;

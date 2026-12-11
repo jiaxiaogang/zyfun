@@ -16,6 +16,8 @@ const PORT = Number(process.env.MOCK_CMS_PORT || 19977);
 const CLASS_LIST = [
   { type_id: 1, type_name: '电影' },
   { type_id: 2, type_name: '剧集' },
+  { type_id: 3, type_name: '动漫' },
+  { type_id: 4, type_name: '综艺' },
 ];
 
 const VODS = {
@@ -45,6 +47,24 @@ const VODS = {
     vod_play_url: ['第01集$https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8'].join('#'),
   },
 };
+
+// Generated filler so home-feed layouts (hero + hot row + guess grid + one
+// section per class) have enough cards to render meaningfully in E2E.
+const CLASS_NAMES = { 1: '电影', 2: '剧集', 3: '动漫', 4: '综艺' };
+for (let id = 3; id <= 30; id += 1) {
+  const typeId = (id % 4) + 1;
+  VODS[id] = {
+    vod_id: id,
+    vod_name: `MOCK ${CLASS_NAMES[typeId]} #${String(id).padStart(2, '0')}`,
+    type_id: typeId,
+    vod_pic: `https://picsum.photos/seed/mockcms${id}/300/420`,
+    vod_time: `2026-12-${String((id % 28) + 1).padStart(2, '0')} 12:00:00`,
+    vod_remarks: id % 3 === 0 ? '更新至第12集' : '1080P',
+    vod_content: `Mock E2E ${CLASS_NAMES[typeId]} filler ${id}`,
+    vod_play_from: 'mock',
+    vod_play_url: [`第01集$https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8`].join('#'),
+  };
+}
 
 createServer((req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
