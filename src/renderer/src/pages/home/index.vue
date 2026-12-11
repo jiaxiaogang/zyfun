@@ -290,8 +290,11 @@ interface ISheetRow {
 const getSites = async (): Promise<boolean> => {
   const resp = await fetchSiteActive();
   siteConfig.value.list = resp?.list ?? [];
-  siteConfig.value.default = resp?.default ?? null;
-  return !isNil(resp?.default?.id) && !isArrayEmpty(siteConfig.value.list);
+  // The film page keeps its site selection in memory only, so the backend
+  // "default" stays empty until something persists it. Never block the feed
+  // on that — fall back to the first active site.
+  siteConfig.value.default = resp?.default?.id ? resp.default : (siteConfig.value.list[0] ?? null);
+  return !isNil(siteConfig.value.default) && !isArrayEmpty(siteConfig.value.list);
 };
 
 const pickChannels = (classes: Array<{ type_id: string; type_name: string }>) => {
