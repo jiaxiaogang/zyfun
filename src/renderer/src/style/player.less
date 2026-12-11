@@ -3,6 +3,14 @@
   width: 100vw;
   overflow: hidden;
 
+  // Wrapper around <multi-player> so the 16:9 mobile stage can size it
+  // without touching the desktop fill behaviour.
+  .player-stage {
+    position: relative;
+    height: 100%;
+    width: 100%;
+  }
+
   :deep(.@{starter-prefix}) {
     &-overlay {
       background-color: var(--td-bg-color-component);
@@ -206,7 +214,14 @@
         position: relative;
         transition: padding 0.2s ease-in-out;
 
-        .media-player:hover ~ .dock-show {
+        // Mobile film: player stage + detail card stacked in one scroller.
+        &.content-container--mobile-film {
+          height: auto;
+          display: flex;
+          flex-direction: column;
+        }
+
+        .player-stage:hover ~ .dock-show {
           display: flex;
 
           @media only screen and (width <= 640px) {
@@ -806,6 +821,81 @@
           }
         }
       }
+    }
+  }
+
+  // ---- mobile film: 16:9 stage + detail card in one scroller ----
+  &--mobile-film {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+
+    .player-stage {
+      height: auto;
+      aspect-ratio: 16 / 9;
+      flex: 0 0 auto;
+      overflow: hidden; // ArtPlayer popups otherwise spill onto the detail card
+      background: #000;
+    }
+
+    .mobile-film-detail {
+      flex: 1 1 auto;
+      width: 100%;
+      padding: var(--td-comp-paddingTB-m) var(--td-comp-paddingLR-l)
+        calc(var(--td-comp-paddingTB-l) + env(safe-area-inset-bottom, 0));
+    }
+
+    :deep(.@{starter-prefix}) {
+      &-layout {
+        height: auto;
+        min-height: 100%;
+      }
+
+      &-main {
+        height: auto;
+        overflow: visible;
+      }
+
+      &-content {
+        height: auto;
+        overflow: visible;
+      }
+    }
+
+    // The in-flow aside reuses the desktop aside container styles; only the
+    // fixed-height chain has to relax for document flow. Percent heights here
+    // would otherwise resolve against the auto-height parent and collapse.
+    :deep(.@{starter-prefix}-aside-container) {
+      height: auto;
+
+      .container-aside-wrap {
+        height: auto;
+
+        .anthology-container {
+          height: auto;
+          flex: none;
+
+          .box-anthology-wrap {
+            height: auto;
+            flex: none;
+
+            .box-anthology-wrap,
+            .box-anthology-item {
+              height: auto;
+              flex: none;
+            }
+
+            .box-anthology-item .box-anthology-content {
+              height: auto;
+              flex: none;
+            }
+          }
+        }
+      }
+    }
+
+    // Virtual list needs a definite height to render rows.
+    :deep(.box-anthology-recommend .list-wrap) {
+      height: 55vh;
     }
   }
 

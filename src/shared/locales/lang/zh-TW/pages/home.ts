@@ -18,6 +18,10 @@ export default {
     star: '我的收藏',
     noRecord: '暫無記錄',
   },
+  site: {
+    title: '站點',
+    manage: '新增 / 管理站點',
+  },
   empty: {
     noSite: '還未配置站點數據源',
     goConfig: '去配置',

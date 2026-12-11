@@ -1,6 +1,9 @@
 <template>
   <div class="film view-container">
+    <!-- Desktop keeps the site sidebar; mobile turns the same choices into
+         inline filter chips so the poster wall gets the full width. -->
     <common-nav
+      v-if="!isMobile"
       v-model:show="navShow"
       :list="navList"
       :active="active.nav"
@@ -9,20 +12,61 @@
       @change="onNavChange"
     />
 
-    <div
-      class="content"
-      :class="{
-        'content--mobile': isMobile,
-        'content--nav-collapsed': isMobile && !navShow,
-        'content--no-top': isMobile && !navShow && !topRowVisible,
-      }"
-    >
-      <!-- Mobile: expand handle for the collapsed site list (bottom-of-list
-           X in common-nav is the collapse side). -->
-      <div v-if="isMobile && !navShow" class="nav-expand" @click="navShow = true">
-        <menu-icon />
+    <div class="content" :class="{ 'content--mobile': isMobile }">
+      <!-- Mobile filter chain: site → category → CMS filters (year/sort…),
+           each row scrolls horizontally without wrapping. -->
+      <div v-if="isMobile" class="m-filters">
+        <div v-if="config.list.length > 1" class="m-frow">
+          <span class="m-flabel">{{ $t('pages.film.mobile.site') }}</span>
+          <div class="m-chips">
+            <span
+              v-for="site in config.list"
+              :key="site.id"
+              class="m-chip"
+              :class="{ 'm-chip--active': active.nav === site.id }"
+              @click="active.nav !== site.id && onNavChange(site.id)"
+            >
+              {{ site.name }}
+            </span>
+          </div>
+        </div>
+        <div v-if="classList.length > 1" class="m-frow">
+          <span class="m-flabel">{{ $t('pages.film.mobile.category') }}</span>
+          <div class="m-chips">
+            <span
+              v-for="item in classList"
+              :key="item.type_id"
+              class="m-chip"
+              :class="{ 'm-chip--active': active.class === item.type_id }"
+              @click="onClassChange(item.type_id)"
+            >
+              {{ item.type_name }}
+            </span>
+          </div>
+        </div>
+        <div v-for="filterItem in filterData[active.class]" :key="filterItem.key" class="m-frow">
+          <span class="m-flabel">{{ filterItem.name }}</span>
+          <div class="m-chips">
+            <span
+              v-for="(item, index) in filterItem.value"
+              :key="index"
+              class="m-chip"
+              :class="{ 'm-chip--active': active.filter[filterItem.key] === item.v }"
+              @click="changeFilterEvent(filterItem.key, item.v)"
+            >
+              {{ item.n }}
+            </span>
+          </div>
+        </div>
+        <div v-if="pagination.total" class="m-result">
+          {{ $t('pages.film.mobile.results', { count: pagination.total }) }}
+        </div>
       </div>
-      <div v-if="classList.length > 1 || (classList.length === 1 && active.class !== REC_CLASS_TAG)" class="header">
+
+      <div
+        v-if="!isMobile && (classList.length > 1 || (classList.length === 1 && active.class !== REC_CLASS_TAG))"
+        class="header"
+      >
         <div class="left-op-container">
           <title-menu :list="classList" :active="active.class" class="nav" @change="onClassChange" />
         </div>
@@ -218,7 +262,7 @@ import type {
 import type { IModels } from '@shared/types/db';
 import { differenceBy } from 'es-toolkit';
 import JSON5 from 'json5';
-import { EllipsisIcon, HomeIcon, MenuIcon, RootListIcon } from 'tdesign-icons-vue-next';
+import { EllipsisIcon, HomeIcon, RootListIcon } from 'tdesign-icons-vue-next';
 import type { PopupVisibleChangeContext } from 'tdesign-vue-next';
 import { MessagePlugin } from 'tdesign-vue-next';
 import InfiniteLoading from 'v3-infinite-loading';
@@ -234,6 +278,7 @@ import {
   fetchCmsSearch,
   fetchSiteActive,
   fetchSiteDetailByKey,
+  putSiteDefault,
 } from '@/api/film';
 import ActionView from '@/components/action/index.vue';
 import CommonNav from '@/components/common-nav/index.vue';
@@ -287,19 +332,9 @@ const filterData = ref<ICmsHome['filters']>({});
 const filmList = ref<Array<ICmsInfo & { relateSite: IModels['site'] }>>([]);
 const folderBreadcrumb = ref<Array<{ label: ICmsInfo['vod_name']; value: ICmsInfo['vod_id'] }>>([]);
 
-// Mobile: whether a header/breadcrumb row occupies the content top. The
-// expand handle floats there while the list is collapsed — without a row
-// to reserve its space it would sit on the first card.
-const topRowVisible = computed(
-  () =>
-    classList.value.length > 1 ||
-    (classList.value.length === 1 && active.value.class !== REC_CLASS_TAG) ||
-    folderBreadcrumb.value.length > 0,
-);
 const actionData = ref<ICmsActionBase>({} as unknown as ICmsActionBase);
 
-// Mobile: site-list collapse state (v-model:show of common-nav) — drives
-// the expand handle and the card column count.
+// Desktop: site-list collapse state (v-model:show of common-nav).
 const navShow = ref(true);
 
 const active = ref({
@@ -987,6 +1022,13 @@ const onNavChange = async (id: string) => {
     config.value.default = config.value.list.find((item) => item.id === id)!;
 
     infiniteId.value = Date.now();
+
+    // Persist the pick so the home tab (and the next launch) opens this
+    // source instead of an arbitrary first one. Failed writes only cost
+    // the preference — the switch itself already happened.
+    putSiteDefault(id).catch((error: unknown) => {
+      console.error(`Failed to persist default site:`, error);
+    });
   } catch (error) {
     console.error(`Failed to change config:`, error);
   } finally {
@@ -1029,65 +1071,99 @@ const handleFolderBreadcrumbClick = (item: { label: ICmsInfo['vod_name']; value:
     overflow: hidden;
     position: relative;
 
-    // Mobile-only chrome (the state classes are bound when isMobile) —
-    // desktop never matches these rules.
-    .nav-expand {
-      position: absolute;
-      z-index: 8;
-      top: 0;
-      left: 0;
+    // Mobile: inline filter chain replaces the site sidebar.
+    .m-filters {
+      flex: 0 0 auto;
       display: flex;
-      align-items: center;
-      justify-content: center;
-      height: var(--td-comp-size-l);
-      width: var(--td-comp-size-l);
-      border: 1px solid var(--td-border-level-2-color);
-      border-radius: var(--td-radius-medium);
-      box-shadow: var(--td-shadow-2);
-      background-color: var(--td-bg-color-container);
-      cursor: pointer;
+      flex-direction: column;
+      gap: var(--td-size-2);
+      padding: var(--td-size-2) var(--td-comp-paddingLR-l) var(--td-size-3);
 
-      .t-icon {
-        color: var(--td-text-color-primary);
-        font-size: var(--td-comp-size-s);
+      .m-frow {
+        display: flex;
+        align-items: center;
+        gap: var(--td-size-3);
+        min-width: 0;
+      }
+
+      .m-flabel {
+        flex: 0 0 auto;
+        color: var(--td-text-color-placeholder);
+        font-size: var(--td-font-size-body-small);
+        white-space: nowrap;
+      }
+
+      .m-chips {
+        flex: 1 1 0;
+        min-width: 0;
+        display: flex;
+        gap: var(--td-size-2);
+        overflow-x: auto;
+        scrollbar-width: none;
+        white-space: nowrap;
+
+        &::-webkit-scrollbar {
+          display: none;
+        }
+      }
+
+      .m-chip {
+        flex: 0 0 auto;
+        padding: var(--td-size-1) var(--td-size-4);
+        border-radius: var(--td-radius-round);
+        background: var(--td-bg-color-secondarycontainer);
+        color: var(--td-text-color-secondary);
+        font-size: var(--td-font-size-body-medium);
+        line-height: var(--td-line-height-body-medium);
+        user-select: none;
+
+        &--active {
+          background: var(--td-brand-color-light);
+          color: var(--td-brand-color);
+          font-weight: 500;
+        }
+      }
+
+      .m-result {
+        color: var(--td-text-color-placeholder);
+        font-size: var(--td-font-size-body-small);
+        padding: var(--td-size-1) 0;
       }
     }
 
-    // Card columns: below 992px viewport TDesign's t-col size classes
-    // never apply, so `.card { width: inherit }` leaves the per-row count
-    // to flex shrinking — cards render at unpredictable, uneven sizes.
-    // Fixed flex-basis per list state (the same mechanism TDesign's own
-    // classes use): 2 columns with the site list open, 3 (4 on wider
-    // screens) collapsed.
-    &.content--mobile .content-wrapper .card {
-      flex: 0 0 50%;
-      max-width: 50%;
-      min-width: 0;
-    }
-
-    &.content--nav-collapsed {
-      .header {
-        padding-left: calc(var(--td-comp-size-l) + var(--td-size-4));
-      }
-
-      .breadcrumb {
-        margin-left: calc(var(--td-comp-size-l) + var(--td-size-4));
+    // Card columns: below 992px viewport TDesign's t-col size classes never
+    // apply, so `.card { width: inherit }` leaves the per-row count to flex
+    // shrinking — cards render at unpredictable, uneven sizes. Mobile gets
+    // a fixed 3-column poster wall (4 columns on wider screens) with even
+    // edge insets (the desktop container only pads on the right).
+    &.content--mobile {
+      .container {
+        padding: 0 var(--td-comp-paddingLR-l);
       }
 
       .content-wrapper .card {
         flex: 0 0 33.3333%;
         max-width: 33.3333%;
+        min-width: 0;
 
         @media (width >= 600px) {
           flex-basis: 25%;
           max-width: 25%;
         }
-      }
 
-      // No header/breadcrumb row to reserve the handle's space — push the
-      // grid below it instead.
-      &.content--no-top .container {
-        padding-top: calc(var(--td-comp-size-l) + var(--td-size-4));
+        .card-footer {
+          padding: var(--td-comp-paddingTB-xs) 0;
+
+          &-title {
+            font-size: var(--td-font-size-body-medium);
+          }
+
+          // The plot blurb is desktop filler — the poster wall keeps only
+          // the one-line title, matching the mobile prototype density.
+          &-desc {
+            display: none;
+          }
+        }
       }
     }
 

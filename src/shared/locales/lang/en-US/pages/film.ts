@@ -6,6 +6,11 @@ export default {
     area: 'Area',
     release: 'Release',
   },
+  mobile: {
+    site: 'Site',
+    category: 'Category',
+    results: '{count} results',
+  },
   infiniteLoading: {
     noConfig: 'Please go to [Setting->Film Config] to configure the data',
   },

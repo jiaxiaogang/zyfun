@@ -1,16 +1,36 @@
 <template>
-  <div class="layout-player">
+  <div class="layout-player" :class="{ 'layout-player--mobile-film': isFilmMobile }">
     <t-layout :class="[`${prefix}-layout`]">
       <t-header class="drag-region" :class="[`${prefix}-header`, active.headerPin ? 'pin' : '']">
         <l-header :title="title" :browse="headerFormData.browse" @browse="handleBrowse" @anthology="onAnthology" />
       </t-header>
       <t-layout :class="[`${prefix}-main`]">
         <t-content :class="[`${prefix}-content`]">
-          <div :class="[`${prefix}-content-container`]">
-            <multi-player ref="playerRef" class="media-player" @update-time="onTimeUpdate" />
+          <div :class="[`${prefix}-content-container`, { 'content-container--mobile-film': isFilmMobile }]">
+            <div class="player-stage">
+              <multi-player ref="playerRef" class="media-player" @update-time="onTimeUpdate" />
+            </div>
             <div class="dock-show" @click="toggleAside">
               <chevron-left-icon v-if="active.aside" class="dock-icon" />
               <chevron-right-icon v-else class="dock-icon" />
+            </div>
+            <!-- Mobile film: the aside lives in the page flow below the
+                 player instead of a drawer, so episodes/actions stay visible
+                 while the video keeps playing. -->
+            <div v-if="isFilmMobile" ref="mobileFilmDetail" class="mobile-film-detail">
+              <div :class="[`${prefix}-aside-container`]">
+                <component
+                  :is="currentAsideComponent"
+                  class="container-aside"
+                  :store="playerStoreFormData"
+                  :process="processFormData"
+                  @barrage="updateBarrage"
+                  @create="handlePlayerCreate"
+                  @pause="handlePlayerPause"
+                  @seek="handlePlayerSeek"
+                  @update="updateConf"
+                />
+              </div>
             </div>
           </div>
         </t-content>
@@ -32,11 +52,12 @@
       </t-layout>
     </t-layout>
 
-    <!-- Mobile: the desktop aside is width-hidden below 640px — the same
-         component lives in a right-side drawer instead, opened from the
-         header anthology button. -->
+    <!-- Mobile live/parse: the desktop aside is width-hidden below 640px —
+         the same component lives in a right-side drawer instead, opened from
+         the header anthology button. Film type renders it in the page flow
+         instead (see .mobile-film-detail above). -->
     <t-drawer
-      v-if="isMobile"
+      v-if="isMobile && !isFilmMobile"
       v-model:visible="active.anthology"
       placement="right"
       size="85%"
@@ -90,7 +111,12 @@ const componentMap = {
 };
 
 const playerRef = useTemplateRef<MultiPlayerInstance | null>('playerRef');
+const mobileFilmDetail = useTemplateRef<HTMLElement | null>('mobileFilmDetail');
 const currentAsideComponent = shallowRef(componentMap[storePlayer.type]);
+
+// Film on mobile renders the aside in the page flow below the video; live
+// and parse keep the drawer.
+const isFilmMobile = computed(() => isMobile && storePlayer.type === 'film');
 
 const playerFormData = ref<IMultiPlayerOptions>({
   url: '',
@@ -173,6 +199,10 @@ const toggleAside = () => {
 };
 
 const onAnthology = () => {
+  if (isFilmMobile.value) {
+    mobileFilmDetail.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
   active.value.anthology = true;
 };
 

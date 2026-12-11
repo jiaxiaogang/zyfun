@@ -6,6 +6,11 @@ export default {
     area: '地区',
     release: '上映',
   },
+  mobile: {
+    site: '站点',
+    category: '分类',
+    results: '{count} 个结果',
+  },
   infiniteLoading: {
     noConfig: '请前往 [设置->影视配置] 配置数据',
   },

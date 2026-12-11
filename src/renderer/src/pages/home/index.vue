@@ -2,6 +2,16 @@
   <div class="home">
     <!-- Channel tabs: 推荐 + the site's major classes, iQiyi-style -->
     <div class="channel-bar">
+      <!-- Site entry: current source avatar; opens the site drawer. -->
+      <div
+        v-if="siteConfig.list.length"
+        class="site-entry"
+        :aria-label="$t('pages.home.site.title')"
+        @click="siteDrawer.visible = true"
+      >
+        <span class="site-entry-avatar">{{ siteInitial || '站' }}</span>
+        <chevron-down-icon class="site-entry-chevron" />
+      </div>
       <div class="channel-scroll">
         <span
           v-for="channel in channels"
@@ -165,27 +175,57 @@
     </div>
 
     <!-- 观看历史 / 收藏 底部弹层 -->
-    <t-popup placement="bottom" :visible="sheet.visible" @visible-change="handleSheetVisible">
-      <div class="sheet">
-        <div class="sheet-head">
-          <span class="sheet-title">{{ $t(`pages.home.sheet.${sheet.type}`) }}</span>
-          <close-icon class="sheet-close" @click="closeSheet" />
-        </div>
-        <t-loading :loading="sheet.loading" show-overlay>
-          <div class="sheet-body">
-            <template v-if="sheet.list.length">
-              <div v-for="(item, index) in sheet.list" :key="index" class="sheet-item" @click="playSheetItem(item)">
-                <div class="sheet-item-name txthide txthide1">{{ item.videoName }}</div>
-                <div class="sheet-item-sub txthide txthide1">
-                  {{ item.relateSite?.name || item.remark || '' }}
-                </div>
-              </div>
-            </template>
-            <t-empty v-else-if="!sheet.loading" :description="$t('pages.home.sheet.noRecord')" />
+    <teleport to="body">
+      <div v-if="sheet.visible" class="sheet-mask" @click.self="closeSheet">
+        <div class="sheet">
+          <div class="sheet-head">
+            <span class="sheet-title">{{ $t(`pages.home.sheet.${sheet.type}`) }}</span>
+            <close-icon class="sheet-close" @click="closeSheet" />
           </div>
-        </t-loading>
+          <t-loading :loading="sheet.loading" show-overlay>
+            <div class="sheet-body">
+              <template v-if="sheet.list.length">
+                <div v-for="(item, index) in sheet.list" :key="index" class="sheet-item" @click="playSheetItem(item)">
+                  <div class="sheet-item-name txthide txthide1">{{ item.videoName }}</div>
+                  <div class="sheet-item-sub txthide txthide1">
+                    {{ item.relateSite?.name || item.remark || '' }}
+                  </div>
+                </div>
+              </template>
+              <t-empty v-else-if="!sheet.loading" :description="$t('pages.home.sheet.noRecord')" />
+            </div>
+          </t-loading>
+        </div>
       </div>
-    </t-popup>
+    </teleport>
+
+    <!-- 站点抽屉:切换数据源 -->
+    <t-drawer v-model:visible="siteDrawer.visible" placement="left" size="78%" :header="$t('pages.home.site.title')">
+      <div class="site-drawer-list">
+        <div
+          v-for="(site, index) in siteConfig.list"
+          :key="site.id"
+          class="site-card"
+          :class="{ 'site-card--active': site.id === siteConfig.default?.id }"
+          @click="onSiteSwitch(site)"
+        >
+          <span class="site-avatar" :style="{ background: SITE_COLORS[index % SITE_COLORS.length] }">
+            {{ site.name.slice(0, 1) }}
+          </span>
+          <div class="site-meta">
+            <div class="site-name txthide txthide1">{{ site.name }}</div>
+            <div class="site-sub txthide txthide1">{{ siteSubtitle(site) }}</div>
+          </div>
+          <check-icon v-if="site.id === siteConfig.default?.id" class="site-check" />
+        </div>
+      </div>
+      <template #footer>
+        <t-button class="site-manage" variant="outline" block @click="goManage">
+          <template #icon><add-icon /></template>
+          {{ $t('pages.home.site.manage') }}
+        </t-button>
+      </template>
+    </t-drawer>
 
     <!-- 无站点引导 -->
     <t-dialog
@@ -203,17 +243,27 @@
 <script setup lang="tsx">
 import 'v3-infinite-loading/lib/style.css';
 
+import { SITE_TYPE } from '@shared/config/film';
 import { isArray, isArrayEmpty, isNil, isObject, isObjectEmpty } from '@shared/modules/validate';
 import type { ICmsInfo } from '@shared/types/cms';
 import type { IModels } from '@shared/types/db';
-import { ChevronRightIcon, CloseIcon, MenuIcon, StarIcon, TimeIcon } from 'tdesign-icons-vue-next';
+import {
+  AddIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  CloseIcon,
+  MenuIcon,
+  StarIcon,
+  TimeIcon,
+} from 'tdesign-icons-vue-next';
 import { MessagePlugin } from 'tdesign-vue-next';
 import InfiniteLoading from 'v3-infinite-loading';
 import type { StateHandler as ILoadStateHandler } from 'v3-infinite-loading/lib/types';
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
-import { fetchCmsCategory, fetchCmsDetail, fetchCmsHome, fetchSiteActive } from '@/api/film';
+import { fetchCmsCategory, fetchCmsDetail, fetchCmsHome, fetchSiteActive, putSiteDefault } from '@/api/film';
 import { fetchHistoryPage, fetchStarPage } from '@/api/moment';
 import LazyBg from '@/components/lazy-bg/index.vue';
 import { emitterChannel } from '@/config/emitterChannel';
@@ -276,6 +326,71 @@ const sheet = ref({
 });
 
 const playLoading = ref(false);
+
+const siteDrawer = ref({ visible: false });
+
+// Gradient avatars for the site drawer, assigned by list order.
+const SITE_COLORS = [
+  'linear-gradient(135deg, #ff7a45, #f5222d)',
+  'linear-gradient(135deg, #40a9ff, #096dd9)',
+  'linear-gradient(135deg, #73d13d, #389e0d)',
+  'linear-gradient(135deg, #ffc53d, #d48806)',
+  'linear-gradient(135deg, #9254de, #531dab)',
+  'linear-gradient(135deg, #36cfc9, #08979c)',
+];
+
+const SITE_TYPE_LABEL_KEY: Record<number, string> = {
+  [SITE_TYPE.T0_XML]: 't0-xml',
+  [SITE_TYPE.T1_JSON]: 't1-json',
+  [SITE_TYPE.T4_DRPYJS0]: 't4-drpy_js0',
+  [SITE_TYPE.T4_DRPYS]: 't4-drpys',
+  [SITE_TYPE.T3_DRPY]: 't3-js_drpy',
+  [SITE_TYPE.T4_CATVOD]: 't4-catvod',
+  [SITE_TYPE.T3_XBPQ]: 't3-csp_xbpq',
+  [SITE_TYPE.T3_XYQ]: 't3-csp_xyq',
+  [SITE_TYPE.T3_APPYSV2]: 't3-csp_appysv2',
+  [SITE_TYPE.T3_PY]: 't3-py',
+  [SITE_TYPE.T3_CATOPEN]: 't3-js_catopen',
+  [SITE_TYPE.T3_ALIST]: 't3-alist',
+  [SITE_TYPE.T3_APPGET]: 't3-csp_appget',
+  [SITE_TYPE.T3_APPQI]: 't3-csp_appqi',
+  [SITE_TYPE.T3_APPFOX]: 't3-csp_appfox',
+};
+
+const siteInitial = computed(() => siteConfig.value.default?.name?.slice(0, 1) ?? '');
+
+const siteTypeLabel = (site: IModels['site']) => {
+  const key = SITE_TYPE_LABEL_KEY[site.type];
+  return key ? t(`pages.film.field.typeMap.${key}`) : '';
+};
+
+const siteHost = (site: IModels['site']) => {
+  if (!site.api) return '';
+  try {
+    return new URL(site.api).hostname;
+  } catch {
+    // Local plugin sources carry no parseable URL.
+    return '';
+  }
+};
+
+const siteSubtitle = (site: IModels['site']) => [siteTypeLabel(site), siteHost(site)].filter(Boolean).join(' · ');
+
+const onSiteSwitch = async (site: IModels['site']) => {
+  siteDrawer.value.visible = false;
+  if (site.id === siteConfig.value.default?.id) return;
+  siteConfig.value.default = site;
+  putSiteDefault(site.id).catch((error: unknown) => {
+    console.error('Failed to persist default site:', error);
+  });
+  resetGrid();
+  await loadFeed();
+};
+
+const goManage = () => {
+  siteDrawer.value.visible = false;
+  router.push('/setting');
+};
 
 interface ISheetRow {
   videoId: string | number;
@@ -483,10 +598,6 @@ const closeSheet = () => {
   sheet.value.visible = false;
 };
 
-const handleSheetVisible = (visible: boolean) => {
-  if (!visible) closeSheet();
-};
-
 // ---------------------------------------------------------------------------
 // lifecycle
 
@@ -522,7 +633,36 @@ const onSearchRecommend = () => {
 
   .channel-bar {
     flex: 0 0 auto;
+    display: flex;
+    align-items: center;
     background: var(--td-bg-color-page);
+
+    .site-entry {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      margin-left: var(--td-comp-margin-l);
+      cursor: pointer;
+
+      .site-entry-avatar {
+        width: calc(var(--td-comp-size-xxxs) + var(--td-comp-size-xs));
+        height: calc(var(--td-comp-size-xxxs) + var(--td-comp-size-xs));
+        border-radius: var(--td-radius-circle);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(135deg, #ff7a45, #f5222d);
+        color: var(--td-text-color-anti);
+        font-size: var(--td-font-size-body-medium);
+        font-weight: 700;
+      }
+
+      .site-entry-chevron {
+        font-size: var(--td-font-size-body-small);
+        color: var(--td-text-color-placeholder);
+      }
+    }
 
     .channel-scroll {
       display: flex;
@@ -791,56 +931,131 @@ const onSearchRecommend = () => {
   .scroll-tail {
     height: var(--td-comp-paddingTB-xxl);
   }
+}
 
-  // ---- bottom sheet ----
-  .sheet {
-    background: var(--td-bg-color-container);
-    border-radius: var(--td-radius-l) var(--td-radius-l) 0 0;
-    padding: var(--td-comp-paddingTB-l) var(--td-comp-paddingLR-l)
-      calc(var(--td-comp-paddingTB-l) + env(safe-area-inset-bottom, 0));
+// ---- bottom sheet (teleported outside .home, keep selectors top level) ----
+.sheet-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 2500;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background: var(--td-mask-disabled);
+}
 
-    .sheet-head {
-      display: flex;
-      align-items: center;
-      padding-bottom: var(--td-comp-paddingTB-m);
+.sheet {
+  background: var(--td-bg-color-container);
+  border-radius: var(--td-radius-l) var(--td-radius-l) 0 0;
+  padding: var(--td-comp-paddingTB-l) var(--td-comp-paddingLR-l)
+    calc(var(--td-comp-paddingTB-l) + env(safe-area-inset-bottom, 0));
 
-      .sheet-title {
-        font-size: var(--td-font-size-title-large);
-        font-weight: 700;
-      }
+  .sheet-head {
+    display: flex;
+    align-items: center;
+    padding-bottom: var(--td-comp-paddingTB-m);
 
-      .sheet-close {
-        margin-left: auto;
-        color: var(--td-text-color-placeholder);
-        cursor: pointer;
-      }
+    .sheet-title {
+      font-size: var(--td-font-size-title-large);
+      font-weight: 700;
     }
 
-    .sheet-body {
-      max-height: 55vh;
-      overflow-y: auto;
+    .sheet-close {
+      margin-left: auto;
+      color: var(--td-text-color-placeholder);
+      cursor: pointer;
+    }
+  }
 
-      .sheet-item {
-        padding: var(--td-comp-paddingTB-m) var(--td-comp-paddingLR-s);
-        border-radius: var(--td-radius-medium);
-        cursor: pointer;
+  .sheet-body {
+    max-height: 55vh;
+    overflow-y: auto;
 
-        .sheet-item-name {
-          font-size: var(--td-font-size-body-large);
-          color: var(--td-text-color-primary);
-        }
+    .sheet-item {
+      padding: var(--td-comp-paddingTB-m) var(--td-comp-paddingLR-s);
+      border-radius: var(--td-radius-medium);
+      cursor: pointer;
 
-        .sheet-item-sub {
-          margin-top: var(--td-comp-margin-xs);
-          font-size: var(--td-font-size-body-small);
-          color: var(--td-text-color-placeholder);
-        }
+      .sheet-item-name {
+        font-size: var(--td-font-size-body-large);
+        color: var(--td-text-color-primary);
+      }
 
-        &:active {
-          background: var(--td-bg-color-secondarycontainer);
-        }
+      .sheet-item-sub {
+        margin-top: var(--td-comp-margin-xs);
+        font-size: var(--td-font-size-body-small);
+        color: var(--td-text-color-placeholder);
+      }
+
+      &:active {
+        background: var(--td-bg-color-secondarycontainer);
       }
     }
   }
+}
+
+// ---- site drawer (teleported outside .home, keep selectors top level) ----
+.site-drawer-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--td-comp-margin-s);
+  padding: var(--td-comp-paddingTB-s) var(--td-comp-paddingLR-m);
+
+  .site-card {
+    display: flex;
+    align-items: center;
+    gap: var(--td-comp-margin-m);
+    padding: var(--td-comp-paddingTB-m) var(--td-comp-paddingLR-m);
+    border-radius: var(--td-radius-medium);
+    cursor: pointer;
+
+    &--active {
+      background: var(--td-brand-color-light);
+    }
+
+    &:active {
+      background: var(--td-bg-color-secondarycontainer);
+    }
+
+    .site-avatar {
+      flex: 0 0 auto;
+      width: var(--td-comp-size-xl);
+      height: var(--td-comp-size-xl);
+      border-radius: var(--td-radius-circle);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--td-text-color-anti);
+      font-size: var(--td-font-size-title-medium);
+      font-weight: 700;
+    }
+
+    .site-meta {
+      flex: 1;
+      min-width: 0;
+
+      .site-name {
+        font-size: var(--td-font-size-body-large);
+        font-weight: 600;
+        color: var(--td-text-color-primary);
+      }
+
+      .site-sub {
+        margin-top: 2px;
+        font-size: var(--td-font-size-body-small);
+        color: var(--td-text-color-placeholder);
+      }
+    }
+
+    .site-check {
+      flex: 0 0 auto;
+      color: var(--td-brand-color);
+      font-size: var(--td-font-size-title-medium);
+    }
+  }
+}
+
+.site-manage {
+  width: 100%;
 }
 </style>

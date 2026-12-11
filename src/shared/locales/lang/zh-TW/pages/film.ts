@@ -6,6 +6,11 @@ export default {
     area: '地區',
     release: '上映',
   },
+  mobile: {
+    site: '站點',
+    category: '分類',
+    results: '{count} 個結果',
+  },
   infiniteLoading: {
     noConfig: '請前往 [設置->影視配置] 配置數據',
   },

@@ -18,6 +18,10 @@ export default {
     star: 'My Favorites',
     noRecord: 'Nothing here yet',
   },
+  site: {
+    title: 'Sites',
+    manage: 'Add / Manage sites',
+  },
   empty: {
     noSite: 'No site source configured yet',
     goConfig: 'Set up now',
