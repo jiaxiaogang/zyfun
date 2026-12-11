@@ -114,8 +114,10 @@ await build({
   entryPoints: [
     { in: path.resolve(PKG_DIR, '../src/index.ts'), out: 'main' },
     { in: path.resolve(PKG_DIR, '../src/poc/main.ts'), out: 'poc/main' },
-    { in: path.resolve(PKG_DIR, '../src/poc/workers/syncWorker.ts'), out: 'workers/syncWorker' },
-    { in: path.resolve(PKG_DIR, '../src/poc/workers/poolWorker.ts'), out: 'workers/poolWorker' },
+    // Workers must sit under poc/ — the harness resolves them relative to
+    // its own bundle location (import.meta.url), i.e. dist/poc/workers/.
+    { in: path.resolve(PKG_DIR, '../src/poc/workers/syncWorker.ts'), out: 'poc/workers/syncWorker' },
+    { in: path.resolve(PKG_DIR, '../src/poc/workers/poolWorker.ts'), out: 'poc/workers/poolWorker' },
   ],
   format: 'esm',
   splitting: false,

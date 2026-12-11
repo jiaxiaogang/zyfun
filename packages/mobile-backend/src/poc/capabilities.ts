@@ -235,8 +235,14 @@ export const runCapabilities = async (baseUrl: string): Promise<ICapabilityResul
     await runCheck('sync_fetch_package', 'sync-io', () => {
       // sync-fetch 0.6 blocks via `execFileSync(node, worker.js)` — it needs
       // child_process and __dirname, both unavailable in an ESM bundle / on
-      // nodejs-mobile Android. The expected failure documents why SyncBridge
-      // (worker_threads + Atomics.wait) replaces it on mobile.
+      // nodejs-mobile. The expected failure documents why SyncBridge
+      // (worker_threads + Atomics.wait) replaces it on mobile. Skip before
+      // even trying on embedded runtimes: process.execPath is the hosting
+      // app binary there, and on iOS spawning it forks a second app
+      // instance — the single-instance policy then kills the harness.
+      if ((process.versions as Record<string, string | undefined>).mobile) {
+        return `SKIP: embedded runtime (execPath=${process.execPath}) — SyncBridge replaces sync-fetch`;
+      }
       try {
         const res = syncFetch('https://example.com', { timeout: 10_000 });
         return `sync-fetch works here: GET ${res.status} (desktop-only; still replaced on device)`;
