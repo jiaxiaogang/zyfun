@@ -10,6 +10,7 @@ import migrate340 from '@main/services/DbService/migrations/migrate-3_4_0';
 import migrate341 from '@main/services/DbService/migrations/migrate-3_4_1';
 import migrate344 from '@main/services/DbService/migrations/migrate-3_4_4';
 import migrate347 from '@main/services/DbService/migrations/migrate-3_4_7';
+import migrate348 from '@main/services/DbService/migrations/migrate-3_4_8';
 import type { IMigrations } from '@shared/types/db';
 
 /**
@@ -33,6 +34,7 @@ export const migrations: IMigrations = [
   { version: '3.4.1', migrate: migrate341 },
   { version: '3.4.4', migrate: migrate344 },
   { version: '3.4.7', migrate: migrate347 },
+  { version: '3.4.8', migrate: migrate348 },
 ];
 
 export const initMigrate = migrations[0];

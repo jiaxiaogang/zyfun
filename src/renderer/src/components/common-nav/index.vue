@@ -1,6 +1,6 @@
 <template>
   <div class="common-nav">
-    <div class="nav-sub" :class="{ 'nav-sub-hidden': !active.show }">
+    <div class="nav-sub" :class="{ 'nav-sub-hidden': !isShow }">
       <div v-if="props.search" class="nav-sub-header">
         <t-input v-model="searchValue" clearable class="nav-sub-input" @change="handleListFilter">
           <template #prefix-icon><search-icon /></template>
@@ -31,16 +31,22 @@
         </t-list>
       </div>
 
+      <!-- Mobile: the 14px side pin is too small to hit — a full-width close
+           row at the bottom of the list is the primary collapse control. -->
+      <div v-if="isMobile" class="nav-sub-close" @click="handleToggleShow">
+        <close-icon />
+      </div>
+
       <div v-if="$slots.bottom" class="nav-sub-footer">
         <slot name="bottom"></slot>
       </div>
     </div>
 
-    <div v-show="active.show" class="dragbar"></div>
+    <div v-show="isShow" class="dragbar"></div>
 
-    <div class="pin-wrapper" @click="active.show = !active.show">
-      <div class="pin-icon-wrapper" :class="[active.show ? 'pin-icon-wrapper-show' : 'pin-icon-wrapper-hide']">
-        <caret-left-small-icon v-if="active.show" class="icon" />
+    <div class="pin-wrapper" @click="handleToggleShow">
+      <div class="pin-icon-wrapper" :class="[isShow ? 'pin-icon-wrapper-show' : 'pin-icon-wrapper-hide']">
+        <caret-left-small-icon v-if="isShow" class="icon" />
         <caret-right-small-icon v-else class="icon" />
       </div>
     </div>
@@ -68,15 +74,23 @@ const props = defineProps({
     type: Array<{ id: string; name: string }>,
     default: () => [],
   },
+  // Controlled collapse state (v-model:show). Left undefined the component
+  // stays uncontrolled and owns the state itself.
+  show: {
+    type: Boolean,
+    default: undefined,
+  },
 });
 
-const emit = defineEmits(['change']);
+const emit = defineEmits(['change', 'update:show']);
 
 import { isNil, isStrEmpty, isString } from '@shared/modules/validate';
 import Fuse from 'fuse.js';
-import { CaretLeftSmallIcon, CaretRightSmallIcon, SearchIcon } from 'tdesign-icons-vue-next';
+import { CaretLeftSmallIcon, CaretRightSmallIcon, CloseIcon, SearchIcon } from 'tdesign-icons-vue-next';
 import type { ListInstanceFunctions } from 'tdesign-vue-next';
-import { onActivated, onDeactivated, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { computed, onActivated, onDeactivated, onMounted, ref, useTemplateRef, watch } from 'vue';
+
+import { isMobile } from '@/utils/platform';
 
 const listRef = useTemplateRef<ListInstanceFunctions>('listRef');
 
@@ -89,6 +103,16 @@ const active = ref({
   show: true,
   index: -1,
 });
+
+// Collapse state: controlled by the parent when `show` is passed
+// (v-model:show), self-owned otherwise.
+const isShow = computed(() => (isNil(props.show) ? active.value.show : props.show));
+
+const handleToggleShow = () => {
+  const next = !isShow.value;
+  if (isNil(props.show)) active.value.show = next;
+  emit('update:show', next);
+};
 const width = ref<number>(114);
 const fuse = ref<Fuse<{ id: string; name: string }> | null>(null);
 
@@ -258,6 +282,30 @@ const handleScroll = () => {
           .list-item {
             background-color: var(--td-bg-color-component-hover);
           }
+        }
+      }
+    }
+
+    .nav-sub-close {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: var(--td-comp-size-l);
+      border-radius: var(--td-radius-medium);
+      cursor: pointer;
+
+      .t-icon {
+        font-size: var(--td-comp-size-s);
+        color: var(--td-text-color-secondary);
+      }
+
+      &:hover {
+        background-color: var(--td-bg-color-component-hover);
+
+        .t-icon {
+          color: var(--td-text-color-primary);
         }
       }
     }

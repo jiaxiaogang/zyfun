@@ -17,7 +17,7 @@ export const settingList = [
   {
     key: 'site',
     value: {
-      searchMode: 'site',
+      searchMode: 'all',
       filterMode: false,
     },
   },

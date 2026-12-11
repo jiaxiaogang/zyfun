@@ -1,8 +1,27 @@
 <template>
   <div class="film view-container">
-    <common-nav :list="navList" :active="active.nav" search class="sidebar" @change="onNavChange" />
+    <common-nav
+      v-model:show="navShow"
+      :list="navList"
+      :active="active.nav"
+      search
+      class="sidebar"
+      @change="onNavChange"
+    />
 
-    <div class="content">
+    <div
+      class="content"
+      :class="{
+        'content--mobile': isMobile,
+        'content--nav-collapsed': isMobile && !navShow,
+        'content--no-top': isMobile && !navShow && !topRowVisible,
+      }"
+    >
+      <!-- Mobile: expand handle for the collapsed site list (bottom-of-list
+           X in common-nav is the collapse side). -->
+      <div v-if="isMobile && !navShow" class="nav-expand" @click="navShow = true">
+        <menu-icon />
+      </div>
       <div v-if="classList.length > 1 || (classList.length === 1 && active.class !== REC_CLASS_TAG)" class="header">
         <div class="left-op-container">
           <title-menu :list="classList" :active="active.class" class="nav" @change="onClassChange" />
@@ -199,7 +218,7 @@ import type {
 import type { IModels } from '@shared/types/db';
 import { differenceBy } from 'es-toolkit';
 import JSON5 from 'json5';
-import { EllipsisIcon, HomeIcon, RootListIcon } from 'tdesign-icons-vue-next';
+import { EllipsisIcon, HomeIcon, MenuIcon, RootListIcon } from 'tdesign-icons-vue-next';
 import type { PopupVisibleChangeContext } from 'tdesign-vue-next';
 import { MessagePlugin } from 'tdesign-vue-next';
 import InfiniteLoading from 'v3-infinite-loading';
@@ -267,7 +286,21 @@ const classList = ref<ICmsHome['class']>([]);
 const filterData = ref<ICmsHome['filters']>({});
 const filmList = ref<Array<ICmsInfo & { relateSite: IModels['site'] }>>([]);
 const folderBreadcrumb = ref<Array<{ label: ICmsInfo['vod_name']; value: ICmsInfo['vod_id'] }>>([]);
+
+// Mobile: whether a header/breadcrumb row occupies the content top. The
+// expand handle floats there while the list is collapsed — without a row
+// to reserve its space it would sit on the first card.
+const topRowVisible = computed(
+  () =>
+    classList.value.length > 1 ||
+    (classList.value.length === 1 && active.value.class !== REC_CLASS_TAG) ||
+    folderBreadcrumb.value.length > 0,
+);
 const actionData = ref<ICmsActionBase>({} as unknown as ICmsActionBase);
+
+// Mobile: site-list collapse state (v-model:show of common-nav) — drives
+// the expand handle and the card column count.
+const navShow = ref(true);
 
 const active = ref({
   nav: '',
@@ -995,6 +1028,68 @@ const handleFolderBreadcrumbClick = (item: { label: ICmsInfo['vod_name']; value:
     gap: var(--td-size-4);
     overflow: hidden;
     position: relative;
+
+    // Mobile-only chrome (the state classes are bound when isMobile) —
+    // desktop never matches these rules.
+    .nav-expand {
+      position: absolute;
+      z-index: 8;
+      top: 0;
+      left: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: var(--td-comp-size-l);
+      width: var(--td-comp-size-l);
+      border: 1px solid var(--td-border-level-2-color);
+      border-radius: var(--td-radius-medium);
+      box-shadow: var(--td-shadow-2);
+      background-color: var(--td-bg-color-container);
+      cursor: pointer;
+
+      .t-icon {
+        color: var(--td-text-color-primary);
+        font-size: var(--td-comp-size-s);
+      }
+    }
+
+    // Card columns: below 992px viewport TDesign's t-col size classes
+    // never apply, so `.card { width: inherit }` leaves the per-row count
+    // to flex shrinking — cards render at unpredictable, uneven sizes.
+    // Fixed flex-basis per list state (the same mechanism TDesign's own
+    // classes use): 2 columns with the site list open, 3 (4 on wider
+    // screens) collapsed.
+    &.content--mobile .content-wrapper .card {
+      flex: 0 0 50%;
+      max-width: 50%;
+      min-width: 0;
+    }
+
+    &.content--nav-collapsed {
+      .header {
+        padding-left: calc(var(--td-comp-size-l) + var(--td-size-4));
+      }
+
+      .breadcrumb {
+        margin-left: calc(var(--td-comp-size-l) + var(--td-size-4));
+      }
+
+      .content-wrapper .card {
+        flex: 0 0 33.3333%;
+        max-width: 33.3333%;
+
+        @media (width >= 600px) {
+          flex-basis: 25%;
+          max-width: 25%;
+        }
+      }
+
+      // No header/breadcrumb row to reserve the handle's space — push the
+      // grid below it instead.
+      &.content--no-top .container {
+        padding-top: calc(var(--td-comp-size-l) + var(--td-size-4));
+      }
+    }
 
     .header {
       display: flex;

@@ -165,7 +165,7 @@ const SKELETON_CONFIG = Array.from(Array.from({ length: 4 }), () => ({
 const route = useRoute();
 
 const filmConfig = ref({
-  filmGroupType: 'site',
+  filmGroupType: 'all',
   filmFilterType: 'off',
 });
 
@@ -229,7 +229,7 @@ watch(
 const getSiteConfig = async () => {
   try {
     const resp = await getSettingDetail('site');
-    filmConfig.value.filmGroupType = resp?.searchMode || 'group';
+    filmConfig.value.filmGroupType = resp?.searchMode || 'all';
     filmConfig.value.filmFilterType = resp?.filterMode || false;
   } catch (error) {
     console.error('Failed to load film config:', error);
