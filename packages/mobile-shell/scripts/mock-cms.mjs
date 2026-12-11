@@ -19,6 +19,9 @@ const CLASS_LIST = [
   { type_id: 3, type_name: '动漫' },
   { type_id: 4, type_name: '综艺' },
   { type_id: 5, type_name: '短剧' },
+  // Not matched by the home feed's section keywords — proves the channel bar
+  // keeps the site's own class list verbatim.
+  { type_id: 6, type_name: '伦理片' },
 ];
 
 const VODS = {
@@ -51,9 +54,9 @@ const VODS = {
 
 // Generated filler so home-feed layouts (hero + hot row + guess grid + one
 // section per class) have enough cards to render meaningfully in E2E.
-const CLASS_NAMES = { 1: '电影', 2: '剧集', 3: '动漫', 4: '综艺', 5: '短剧' };
+const CLASS_NAMES = { 1: '电影', 2: '剧集', 3: '动漫', 4: '综艺', 5: '短剧', 6: '伦理片' };
 for (let id = 3; id <= 30; id += 1) {
-  const typeId = (id % 5) + 1;
+  const typeId = (id % 6) + 1;
   VODS[id] = {
     vod_id: id,
     vod_name: `MOCK ${CLASS_NAMES[typeId]} #${String(id).padStart(2, '0')}`,

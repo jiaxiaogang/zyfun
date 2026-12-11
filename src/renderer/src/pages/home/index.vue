@@ -276,12 +276,14 @@ defineOptions({
 });
 
 const REC_TAG = '__rec__';
-// Channel classes surface by these name keywords, first match per keyword.
-const CHANNEL_KEYWORDS = ['电影', '剧集', '连续剧', '动漫', '动画', '综艺', '短剧'];
+// The feed's "latest in X" blocks use this keyword shortlist, first match per
+// keyword — one request per block, so it stays small. The channel bar itself
+// shows the site's own full class list (see toChannels).
+const SECTION_KEYWORDS = ['电影', '剧集', '连续剧', '动漫', '动画', '综艺', '短剧'];
 const HOT_COUNT = 8;
 const GUESS_COUNT = 12;
 const SECTION_COUNT = 12;
-const MAX_CHANNELS = 5;
+const MAX_SECTIONS = 5;
 
 const SKELETON_HERO = [{ width: '100%', height: '190px' }];
 const SKELETON_ROW = [
@@ -423,10 +425,22 @@ const getSites = async (): Promise<boolean> => {
   return !isNil(siteConfig.value.default) && !isArrayEmpty(siteConfig.value.list);
 };
 
-const pickChannels = (classes: Array<{ type_id: string; type_name: string }>) => {
+// Every site brings its own class list — keep all of it, in site order.
+const toChannels = (classes: Array<{ type_id: string; type_name: string }>) => {
+  const seen = new Set<string>();
+  return classes.reduce<Array<{ id: string; name: string }>>((channels, cls) => {
+    if (cls.type_name && !isNil(cls.type_id) && !seen.has(cls.type_id)) {
+      seen.add(cls.type_id);
+      channels.push({ id: cls.type_id, name: cls.type_name });
+    }
+    return channels;
+  }, []);
+};
+
+const pickSectionChannels = (classes: Array<{ type_id: string; type_name: string }>) => {
   const picked: Array<{ id: string; name: string }> = [];
-  CHANNEL_KEYWORDS.forEach((kw) => {
-    if (picked.length >= MAX_CHANNELS) return;
+  SECTION_KEYWORDS.forEach((kw) => {
+    if (picked.length >= MAX_SECTIONS) return;
     const hit = classes.find((cls) => cls.type_name.includes(kw) && !picked.some((p) => p.id === cls.type_id));
     if (hit) picked.push({ id: hit.type_id, name: hit.type_name });
   });
@@ -443,17 +457,17 @@ const loadFeed = async () => {
   try {
     const homeResp = await fetchCmsHome({ uuid: source.id });
     const classes: Array<{ type_id: string; type_name: string }> = isArray(homeResp.class) ? homeResp.class : [];
-    channels.value = [{ id: REC_TAG, name: t('pages.home.channel.rec') }, ...pickChannels(classes)];
+    channels.value = [{ id: REC_TAG, name: t('pages.home.channel.rec') }, ...toChannels(classes)];
     activeChannel.value = REC_TAG;
 
-    const classChannels = channels.value.slice(1);
+    const sectionChannels = pickSectionChannels(classes);
     const settled = await Promise.allSettled([
       fetchCmsCategory({ uuid: source.id, tid: '', page: 1 }),
-      ...classChannels.map((channel) => fetchCmsCategory({ uuid: source.id, tid: channel.id, page: 1 })),
+      ...sectionChannels.map((channel) => fetchCmsCategory({ uuid: source.id, tid: channel.id, page: 1 })),
     ]);
 
     const recList = settled[0].status === 'fulfilled' && isArray(settled[0].value?.list) ? settled[0].value.list : [];
-    const sections = classChannels
+    const sections = sectionChannels
       .map((channel, idx) => {
         const res = settled[idx + 1];
         const list = res?.status === 'fulfilled' && isArray(res.value?.list) ? res.value.list : [];
