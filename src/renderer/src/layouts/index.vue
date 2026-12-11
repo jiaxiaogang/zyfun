@@ -46,7 +46,10 @@ defineOptions({
   }
 
   :deep(.@{starter-prefix}-content) {
-    height: calc(100% - var(--td-layout-size-header) - var(--zy-tab-bar-height) - env(safe-area-inset-bottom, 0px));
+    height: calc(
+      100% - var(--td-layout-size-header) - var(--zy-tab-bar-height) - env(safe-area-inset-top, 0) -
+        env(safe-area-inset-bottom, 0)
+    );
   }
 }
 </style>

@@ -21,10 +21,12 @@
     }
 
     &-header {
-      height: var(--td-layout-size-header);
+      // Mobile edge-to-edge: the header background extends behind the
+      // status bar/cutout (env() is 0 on desktop).
+      height: calc(var(--td-layout-size-header) + env(safe-area-inset-top, 0));
       width: 100%;
-      flex: 0 0 var(--td-layout-size-header);
-      padding: 0 var(--td-comp-paddingLR-s) 0 0;
+      flex: 0 0 calc(var(--td-layout-size-header) + env(safe-area-inset-top, 0));
+      padding: env(safe-area-inset-top, 0) var(--td-comp-paddingLR-s) 0 0;
       z-index: 9;
       position: relative;
       overflow: hidden;

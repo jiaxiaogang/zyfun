@@ -25,6 +25,14 @@ const config: CapacitorConfig = {
       nodeDir: 'nodejs',
       startMode: 'manual',
     },
+    // The renderer ships `viewport-fit=cover`; the hint tells the built-in
+    // SystemBars plugin before first paint so it skips its native WebView
+    // padding from the very first frame (no layout shift) and passes the
+    // safe areas to CSS. Requires WebView >= 140 for the env() fix; older
+    // WebViews silently fall back to the native padding.
+    SystemBars: {
+      initialViewportFitValueHint: 'cover',
+    },
   },
 };
 

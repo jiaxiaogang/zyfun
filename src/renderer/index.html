@@ -8,7 +8,11 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; connect-src blob: *; script-src 'self' 'unsafe-eval' 'unsafe-inline' *; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' *; font-src 'self' data: *; img-src 'self' data: file: * blob:; frame-src * file:"
     /> -->
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover: on the Android shell the WebView is edge-to-edge
+         (targetSdk 35+), so the page owns the safe areas — Capacitor's
+         SystemBars plugin only hands the insets to CSS when this is set,
+         which is also what lets fullscreen playback span the cutout. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   </head>
 
   <body>

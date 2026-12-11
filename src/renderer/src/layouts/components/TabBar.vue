@@ -70,8 +70,10 @@ const renderMenuTitle = (title: string | Record<string, string>) => {
 .tab-bar {
   display: flex;
   flex: 0 0 auto;
-  height: var(--zy-tab-bar-height, 56px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  // The safe-area padding sits inside a border-box height, so the box must
+  // grow by the inset (gesture bar area) instead of squeezing the items.
+  height: calc(var(--zy-tab-bar-height, 56px) + env(safe-area-inset-bottom, 0));
+  padding-bottom: env(safe-area-inset-bottom, 0);
   background: var(--td-bg-color-secondarycontainer);
   border-top: 1px solid var(--td-component-stroke);
 

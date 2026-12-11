@@ -5,10 +5,13 @@ import android.content.res.Resources
 import android.os.Bundle
 import android.util.Base64
 import android.util.Log
+import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.getcapacitor.BridgeActivity
@@ -31,6 +34,11 @@ class MainActivity : BridgeActivity() {
     // bytes wait here between the JS call and the launcher result. Touched
     // on the UI thread only.
     private var pendingSaveBytes: ByteArray? = null
+
+    // Immersive state shared with the insets listener installed in
+    // [setupNativeBridge]. UI-thread only (set from setImmersive's
+    // runOnUiThread, read on inset dispatches).
+    private var immersive = false
 
     /**
      * SAF "save as" for data export: the WebView cannot offer a save
@@ -80,10 +88,46 @@ class MainActivity : BridgeActivity() {
     private fun setupNativeBridge() {
         val controller = WindowInsetsControllerCompat(window, window.decorView)
 
+        // Take the decor insets listener over from Capacitor's SystemBars
+        // plugin: its no-native-padding passthrough is gated on WebView >=
+        // 140, and devices stuck below that (this app targets them) keep the
+        // WebView padded by status-bar/cutout insets — after hiding the bars
+        // the cutout inset survives and leaves a themed-background strip
+        // above fullscreen video. Normal mode below copies the plugin's
+        // padding verbatim so the regular UI is pixel-identical; immersive
+        // mode drops all padding so the picture spans the whole screen.
+        // Installed after super.onCreate, which is where the plugin loads
+        // and registers its own listener — ours replaces it (one listener
+        // per view), and the plugin never reinstalls it.
+        ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { v, insets ->
+            if (immersive) {
+                v.setPadding(0, 0, 0, 0)
+            } else {
+                val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+                val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+                val adjustNothing =
+                    (window.attributes.softInputMode and WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST) ==
+                        WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+                val keyboardVisible = !adjustNothing && insets.isVisible(WindowInsetsCompat.Type.ime())
+                v.setPadding(bars.left, bars.top, bars.right, if (keyboardVisible) ime.bottom else bars.bottom)
+            }
+            // Always hand the WebView zeroed systemBars/cutout insets: the
+            // padding above already clears them, and Chromium that receives
+            // real insets would shrink its viewport for them too
+            // (double-avoidance).
+            WindowInsetsCompat.Builder(insets)
+                .setInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(), Insets.NONE)
+                .build()
+        }
+
         val nativeBridge = object : Any() {
             @JavascriptInterface
             fun setImmersive(enable: Boolean) {
                 runOnUiThread {
+                    // Set the flag before (un)hiding: the bar animation
+                    // re-dispatches insets, and the listener above must
+                    // already see the new mode when that lands.
+                    immersive = enable
                     if (enable) {
                         controller.hide(WindowInsetsCompat.Type.systemBars())
                         controller.systemBarsBehavior =
