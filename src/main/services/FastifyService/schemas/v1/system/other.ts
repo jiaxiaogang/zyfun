@@ -10,6 +10,10 @@ const API_PREFIX = 'system';
 const HealthSchmea = Type.Object({
   timestamp: Type.Integer({ format: 'int64', description: 'timestamp' }),
   version: Type.String({ description: 'version' }),
+  platform: Type.Optional(
+    Type.String({ description: 'os platform: darwin/win32/linux desktop, android/ios embedded runtime' }),
+  ),
+  hostname: Type.Optional(Type.String({ description: 'device hostname, for identifying LAN devices' })),
 });
 
 const HealthResponseSchema = Type.Object(

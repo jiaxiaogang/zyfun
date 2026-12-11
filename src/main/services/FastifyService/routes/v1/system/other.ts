@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer';
+import { hostname } from 'node:os';
 import { join } from 'node:path';
 import readline from 'node:readline';
 
@@ -41,6 +42,8 @@ const api: FastifyPluginAsync = async (fastify): Promise<void> => {
         const data = {
           timestamp: toUnix(),
           version: APP_VERSION,
+          platform: process.platform,
+          hostname: hostname(),
         };
         return reply.code(200).send({ code: 0, msg: 'ok', data });
       } catch (error) {
