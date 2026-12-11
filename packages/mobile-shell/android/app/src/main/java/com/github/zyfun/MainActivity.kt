@@ -2,6 +2,7 @@ package com.github.zyfun
 
 import android.content.pm.ApplicationInfo
 import android.content.res.Resources
+import android.graphics.Color
 import android.os.Bundle
 import android.util.Base64
 import android.util.Log
@@ -74,9 +75,34 @@ class MainActivity : BridgeActivity() {
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             WebView.setWebContentsDebuggingEnabled(true)
         }
+        // Mobile boots dark; the renderer flips this once it resolves the
+        // user's persisted theme choice (installMobileBridge runs pre-mount).
+        applySystemBarTheme(isDark = true)
         startEmbeddedNode()
         setupBackNavigation()
         setupNativeBridge()
+    }
+
+    /**
+     * Paint the window strips behind the status and navigation bars to match
+     * the app chrome and tint their icons for contrast. The WebView's
+     * theme-mode attribute cannot reach the native window, so the renderer
+     * forwards its resolved theme through the [setupNativeBridge] bridge.
+     *
+     * On Android 15+ (edge-to-edge enforcement) the bar color setters are
+     * ignored — the decor background and the appearance flags still apply,
+     * so set both to cover every API level.
+     */
+    private fun applySystemBarTheme(isDark: Boolean) {
+        val barColor = Color.parseColor(if (isDark) "#181818" else "#EEEEEE")
+        window.statusBarColor = barColor
+        window.navigationBarColor = barColor
+        window.navigationBarDividerColor = barColor
+        window.decorView.setBackgroundColor(barColor)
+
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.isAppearanceLightStatusBars = !isDark
+        controller.isAppearanceLightNavigationBars = !isDark
     }
 
     /**
@@ -121,6 +147,13 @@ class MainActivity : BridgeActivity() {
         }
 
         val nativeBridge = object : Any() {
+            // Day/night counterpart of the player chrome: keep the system
+            // bars in sync with the WebView's resolved theme.
+            @JavascriptInterface
+            fun setThemeMode(isDark: Boolean) {
+                runOnUiThread { applySystemBarTheme(isDark) }
+            }
+
             @JavascriptInterface
             fun setImmersive(enable: Boolean) {
                 runOnUiThread {

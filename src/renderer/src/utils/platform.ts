@@ -54,6 +54,15 @@ export const ensureBackendReady = async (): Promise<void> => {
 };
 
 /**
+ * The Android status/navigation bars are painted by the native window, not
+ * the WebView, so the resolved theme must be forwarded to the shell's
+ * `zyfunNative` bridge. Absent on desktop and in the browser — no-op there.
+ */
+export const setSystemBarTheme = (isDark: boolean): void => {
+  (window as any).zyfunNative?.setThemeMode?.(isDark);
+};
+
+/**
  * Mobile builds run without a preload script, so `window.electron` is
  * undefined. Install a no-op bridge so the shared renderer code keeps
  * working unguarded — every desktop-window IPC simply does nothing.
@@ -77,6 +86,7 @@ export const installMobileBridge = (): void => {
     // corrupted localStorage — fall back to dark
   }
   document.documentElement.setAttribute('theme-mode', bootTheme);
+  setSystemBarTheme(bootTheme === 'dark');
 
   window.electron = {
     ipcRenderer: {

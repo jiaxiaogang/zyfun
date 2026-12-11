@@ -12,7 +12,7 @@ import type { IStoreSetting } from '@/config/setting';
 import SYSTEM_CONFIG from '@/config/setting';
 import i18n, { langCode } from '@/locales';
 import { store } from '@/store';
-import { isMobile } from '@/utils/platform';
+import { isMobile, setSystemBarTheme } from '@/utils/platform';
 
 const state: IStoreSetting = cloneDeep(SYSTEM_CONFIG);
 
@@ -62,6 +62,7 @@ export const useSettingStore = defineStore('setting', {
       const theme = this.displayTheme;
 
       document.documentElement.setAttribute('theme-mode', theme);
+      setSystemBarTheme(theme === THEME.DARK);
     },
     changePreferredLang() {
       const lang = this.displayLang;
