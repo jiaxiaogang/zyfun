@@ -15,6 +15,10 @@ export default antfu(
     markdown: false,
     formatters: false,
   },
+  // Generated shell assets are not source: cap sync mirrors the built web
+  // app (and the whole embedded nodejs project) into both platform shells —
+  // the flat config does not honor .gitignore, so lint would crawl them.
+  globalIgnores(['packages/mobile-shell/www', 'packages/mobile-shell/android', 'packages/mobile-shell/ios']),
   [
     ...vueCss.configs['flat/recommended'],
     prettier,

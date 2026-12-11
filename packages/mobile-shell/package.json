@@ -8,11 +8,16 @@
     "sync:node": "node scripts/sync-node.mjs",
     "cap:add": "npx cap add android",
     "cap:sync": "npx cap sync android",
-    "android:build": "cd android && ./gradlew assembleDebug"
+    "android:build": "cd android && ./gradlew assembleDebug",
+    "cap:sync:ios": "npx cap sync ios && node scripts/patch-runtime.mjs",
+    "ios:build": "pnpm cap:sync:ios && xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath ios/build build",
+    "ios:launch": "xcrun simctl install booted ios/build/Build/Products/Debug-iphonesimulator/App.app && xcrun simctl launch --console-pty booted com.github.zyfun",
+    "push:node:ios": "node scripts/push-node-ios.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",
     "@capacitor/core": "^8.6.3",
+    "@capacitor/ios": "^8.6.3",
     "@capacitor/screen-orientation": "8.0.2",
     "capacitor-nodejs": "https://gh-proxy.com/https://github.com/hampoelz/capacitor-nodejs/releases/download/v1.0.0-beta.10/capacitor-nodejs.tgz"
   },

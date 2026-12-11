@@ -17,8 +17,10 @@ const config: CapacitorConfig = {
   webDir: 'www',
   // Keep the http scheme: the app fetches cleartext http://127.0.0.1:9978,
   // which WebView would block as mixed content from an https:// origin.
+  // iOS mirrors the same rationale via iosScheme + ATS (Info.plist).
   server: {
     androidScheme: 'http',
+    iosScheme: 'http',
   },
   plugins: {
     CapacitorNodeJS: {

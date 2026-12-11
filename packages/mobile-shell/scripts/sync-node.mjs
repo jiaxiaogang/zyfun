@@ -38,9 +38,13 @@ cpSync(backendDist, nodeDist, { recursive: true });
 // Desktop-run artifacts and dead weight on device: the smoke POC bundle,
 // sourcemaps (stack traces don't consume them without --enable-source-maps)
 // and the smoke sqlite file (the device run creates its own database).
+// The poc/ harness can be kept for device matrix runs (ZYFUN_ENTRY pointing
+// at poc/main.mjs via the launcher env) — set SYNC_NODE_INCLUDE_POC=1.
 rmSync(join(nodeDist, 'poc-drizzle.db'), { force: true });
 rmSync(join(nodeDist, 'capabilities.json'), { force: true });
-rmSync(join(nodeDist, 'poc'), { recursive: true, force: true });
+if (process.env.SYNC_NODE_INCLUDE_POC !== '1') {
+  rmSync(join(nodeDist, 'poc'), { recursive: true, force: true });
+}
 for (const file of readdirSync(nodeDist)) {
   if (file.endsWith('.map')) rmSync(join(nodeDist, file), { force: true });
 }

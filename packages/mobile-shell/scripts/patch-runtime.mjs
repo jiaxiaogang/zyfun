@@ -26,9 +26,96 @@ const CACHE_ZIP = join(
   'zyfun-mobile',
   `nodejs-mobile-android-${DIGIDEM_VERSION.replace('v', '')}.zip`,
 );
+// iOS: the shell embeds NodeMobile.xcframework from the same release via an
+// SPM binaryTarget (see patchIos below). The plugin is Android-only here.
+const IOS_DOWNLOAD_URL = `https://gh-proxy.com/https://github.com/digidem/nodejs-mobile/releases/download/${DIGIDEM_VERSION}/nodejs-mobile-ios-${DIGIDEM_VERSION.replace('v', '')}.zip`;
+const IOS_CACHE_ZIP = join(
+  process.env.HOME ?? '',
+  '.cache',
+  'zyfun-mobile',
+  `nodejs-mobile-ios-${DIGIDEM_VERSION.replace('v', '')}.zip`,
+);
 
 const shellDir = fileURLToPath(new URL('..', import.meta.url));
 const pluginDir = join(shellDir, 'node_modules', 'capacitor-nodejs', 'android', 'libnode');
+const iosDir = join(shellDir, 'ios');
+const iosSpmDir = join(iosDir, 'App', 'CapApp-SPM');
+
+/**
+ * iOS side: materialize NodeMobile.xcframework into the CapApp-SPM package
+ * dir and wire it in as an SPM binaryTarget. The Capacitor CLI manages
+ * Package.swift (and omitted the iOS-stub capacitor-nodejs plugin because it
+ * has no Package.swift), so the injection is a surgical, idempotent edit —
+ * the same pattern as the gradle/cmake patches below. Engine startup lives
+ * in Sources/CapApp-SPM (NodeRunner.swift), which already depends on both
+ * Capacitor and this binary target, so `import NodeMobile` needs no pbxproj
+ * surgery. Re-run after every `cap sync ios` in case the CLI rewrites
+ * Package.swift.
+ */
+const patchIos = async () => {
+  if (!existsSync(iosDir)) return;
+
+  const frameworkDest = join(iosSpmDir, 'NodeMobile.xcframework');
+  if (!existsSync(frameworkDest)) {
+    await downloadCache(IOS_CACHE_ZIP, IOS_DOWNLOAD_URL);
+    const tmp = join(shellDir, 'node_modules', '.digidem-ios');
+    rmSync(tmp, { recursive: true, force: true });
+    mkdirSync(tmp, { recursive: true });
+    execFileSync('unzip', ['-o', '-q', IOS_CACHE_ZIP, '-d', tmp]);
+    // The release zip root is NodeMobile.xcframework/ + include/node (headers
+    // for building native addons — not needed inside the app bundle).
+    cpSync(join(tmp, 'NodeMobile.xcframework'), frameworkDest, { recursive: true });
+    rmSync(tmp, { recursive: true, force: true });
+    console.log('[patch-runtime] NodeMobile.xcframework materialized into CapApp-SPM');
+  } else {
+    console.log('[patch-runtime] NodeMobile.xcframework already in place');
+  }
+
+  const pkgFile = join(iosSpmDir, 'Package.swift');
+  let pkg = readFileSync(pkgFile, 'utf8');
+  if (pkg.includes('[zyfun patch]')) {
+    console.log('[patch-runtime] CapApp-SPM Package.swift already patched');
+    return;
+  }
+  pkg = pkg.replace(
+    '                .product(name: "CapacitorScreenOrientation", package: "CapacitorScreenOrientation")\n            ]',
+    [
+      '                .product(name: "CapacitorScreenOrientation", package: "CapacitorScreenOrientation"),',
+      '                // [zyfun patch] digidem nodejs-mobile runtime (v24, full flavor)',
+      '                .target(name: "NodeMobile")',
+      '            ]',
+    ].join('\n'),
+  );
+  pkg = pkg.replace(
+    '        )\n    ]\n)',
+    [
+      '        ),',
+      '        // [zyfun patch] binary target materialized by scripts/patch-runtime.mjs',
+      '        .binaryTarget(name: "NodeMobile", path: "NodeMobile.xcframework")',
+      '    ]',
+      ')',
+    ].join('\n'),
+  );
+  writeFileSync(pkgFile, pkg);
+  console.log('[patch-runtime] CapApp-SPM Package.swift patched with NodeMobile binaryTarget');
+};
+
+const downloadCache = async (cacheZip = CACHE_ZIP, url = DOWNLOAD_URL) => {
+  if (existsSync(cacheZip)) {
+    console.log(`[patch-runtime] using cached ${cacheZip}`);
+    return;
+  }
+  mkdirSync(join(cacheZip, '..'), { recursive: true });
+  console.log(`[patch-runtime] downloading ${url} …`);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`download failed: HTTP ${res.status}`);
+  writeFileSync(cacheZip, Buffer.from(await res.arrayBuffer()));
+  console.log(`[patch-runtime] cached to ${cacheZip} (${Math.round(statSync(cacheZip).size / 1048576)} MB)`);
+};
+
+// iOS first: it must run even when the Android plugin is absent, and before
+// the plugin check below exits.
+await patchIos();
 
 const installedMajor = (() => {
   try {
@@ -50,21 +137,6 @@ if (swapBinaries) {
 } else {
   console.log(`[patch-runtime] libnode v${installedMajor} already in place — skipping download`);
 }
-
-const downloadCache = async () => {
-  if (existsSync(CACHE_ZIP)) {
-    console.log(`[patch-runtime] using cached ${CACHE_ZIP}`);
-    return;
-  }
-  mkdirSync(join(CACHE_ZIP, '..'), { recursive: true });
-  console.log(`[patch-runtime] downloading ${DOWNLOAD_URL} …`);
-  const res = await fetch(DOWNLOAD_URL);
-  if (!res.ok) throw new Error(`download failed: HTTP ${res.status}`);
-  writeFileSync(CACHE_ZIP, Buffer.from(await res.arrayBuffer()));
-  console.log(`[patch-runtime] cached to ${CACHE_ZIP} (${Math.round(statSync(CACHE_ZIP).size / 1048576)} MB)`);
-};
-
-await downloadCache();
 
 const unzipTo = async (destDir) => {
   rmSync(destDir, { recursive: true, force: true });
@@ -143,4 +215,6 @@ if (!java.includes('[zyfun patch]')) {
   writeFileSync(nodeJsJava, java);
 }
 
-console.log('[patch-runtime] done: libnode v24, abiFilters arm64-v8a, cmake C++20, asset-copy skip patch');
+console.log(
+  '[patch-runtime] done: libnode v24, abiFilters arm64-v8a, cmake C++20, asset-copy skip patch, iOS xcframework + SPM binaryTarget',
+);

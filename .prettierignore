@@ -6,3 +6,4 @@ tsconfig.json
 tsconfig.*.json
 CHANGELOG*.md
 packages/mobile-shell/android
+packages/mobile-shell/ios
