@@ -31,7 +31,7 @@
         <t-switch v-model="row.isActive" :disabled="row.key === 'debug'" @change="handleOpActiveSwitch(row.id)" />
       </template>
       <template #op="slotProps">
-        <t-space size="small">
+        <t-space size="small" :break-line="isMobile">
           <t-link theme="primary" @click="handleOperation('check', [slotProps.row.id])">
             {{ $t('common.check') }}
             <template v-if="slotProps.row.check" #prefix-icon>
@@ -78,6 +78,7 @@ import SettingTable from '@/components/setting-table/index.vue';
 import { emitterChannel, emitterSource } from '@/config/emitterChannel';
 import { t } from '@/locales';
 import emitter from '@/utils/emitter';
+import { isMobile } from '@/utils/platform';
 
 import DialogFormView from './components/DialogForm.vue';
 import { COLUMNS } from './constants';

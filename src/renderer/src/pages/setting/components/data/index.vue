@@ -1,146 +1,151 @@
 <template>
   <div class="setting-data view-component-container">
     <div class="content">
-      <t-collapse default-expand-all>
-        <t-collapse-panel value="simple-import" :header="$t('pages.setting.data.configImport.title')">
-          <div class="form">
-            <t-radio-group v-model="importFormData.type" variant="default-filled">
-              <t-radio-button :value="DATA_IMPORT_TYPE.SIMPLE">
-                {{ $t('pages.setting.data.configImport.simple.title') }}
-              </t-radio-button>
-              <t-radio-button :value="DATA_IMPORT_TYPE.COMPLETE">
-                {{ $t('pages.setting.data.configImport.complete.title') }}
-              </t-radio-button>
-            </t-radio-group>
-
-            <div v-show="importFormData.type === DATA_IMPORT_TYPE.SIMPLE" class="form">
-              <div class="tips">
-                <p>{{ $t('pages.setting.data.configImport.simple.tips.1') }}</p>
-              </div>
-              <t-radio-group v-model="importSimpleFormData.type">
-                <t-radio :value="DATA_SIMPLE_TYPE.TVBOX">
-                  {{ $t('pages.setting.data.configImport.simple.field.typeMap.tvbox') }}
-                </t-radio>
-                <t-radio :value="DATA_SIMPLE_TYPE.CATVOD">
-                  {{ $t('pages.setting.data.configImport.simple.field.typeMap.catvod') }}
-                </t-radio>
-                <t-radio :value="DATA_SIMPLE_TYPE.DRPY">
-                  {{ $t('pages.setting.data.configImport.simple.field.typeMap.drpy') }}
-                </t-radio>
+      <!-- Scoped ids so the mobile 「我的」 page can deep-link to a section -->
+      <div id="setting-data-import">
+        <t-collapse default-expand-all>
+          <t-collapse-panel value="simple-import" :header="$t('pages.setting.data.configImport.title')">
+            <div class="form">
+              <t-radio-group v-model="importFormData.type" variant="default-filled">
+                <t-radio-button :value="DATA_IMPORT_TYPE.SIMPLE">
+                  {{ $t('pages.setting.data.configImport.simple.title') }}
+                </t-radio-button>
+                <t-radio-button :value="DATA_IMPORT_TYPE.COMPLETE">
+                  {{ $t('pages.setting.data.configImport.complete.title') }}
+                </t-radio-button>
               </t-radio-group>
-              <div class="form-item-group">
-                <t-select
-                  v-model="importSimpleFormData.api"
-                  :label="$t('pages.setting.data.config.field.url')"
-                  creatable
-                  filterable
-                  @create="createHistoryOptions(DATA_IMPORT_TYPE.SIMPLE, $event as string)"
+
+              <div v-show="importFormData.type === DATA_IMPORT_TYPE.SIMPLE" class="form">
+                <div class="tips">
+                  <p>{{ $t('pages.setting.data.configImport.simple.tips.1') }}</p>
+                </div>
+                <t-radio-group v-model="importSimpleFormData.type">
+                  <t-radio :value="DATA_SIMPLE_TYPE.TVBOX">
+                    {{ $t('pages.setting.data.configImport.simple.field.typeMap.tvbox') }}
+                  </t-radio>
+                  <t-radio :value="DATA_SIMPLE_TYPE.CATVOD">
+                    {{ $t('pages.setting.data.configImport.simple.field.typeMap.catvod') }}
+                  </t-radio>
+                  <t-radio :value="DATA_SIMPLE_TYPE.DRPY">
+                    {{ $t('pages.setting.data.configImport.simple.field.typeMap.drpy') }}
+                  </t-radio>
+                </t-radio-group>
+                <div class="form-item-group">
+                  <t-select
+                    v-model="importSimpleFormData.api"
+                    :label="$t('pages.setting.data.config.field.url')"
+                    creatable
+                    filterable
+                    @create="createHistoryOptions(DATA_IMPORT_TYPE.SIMPLE, $event as string)"
+                  >
+                    <t-option
+                      v-for="item in importSimpleHistoryList"
+                      :key="item.value"
+                      :value="item.value"
+                      :label="item.label"
+                      @click="handleSimpleHistoryFillFormData(item.type, item.value)"
+                    />
+                  </t-select>
+                  <t-button theme="default" @click="uploadFileEvent(DATA_IMPORT_TYPE.SIMPLE)">
+                    {{ $t('common.upload') }}
+                  </t-button>
+                </div>
+                <div class="action">
+                  <t-popconfirm
+                    :content="$t('pages.setting.data.config.popup.additional')"
+                    placement="bottom"
+                    @confirm="importSimpleData(DATA_PUT_TYPE.ADDITIONAL)"
+                  >
+                    <t-button theme="default" variant="base" block>
+                      {{ $t('pages.setting.data.additional') }}
+                    </t-button>
+                  </t-popconfirm>
+                  <t-popconfirm
+                    :content="$t('pages.setting.data.config.popup.override')"
+                    placement="bottom"
+                    @confirm="importSimpleData(DATA_PUT_TYPE.OVERWRITE)"
+                  >
+                    <t-button theme="primary" variant="base" block>
+                      {{ $t('pages.setting.data.override') }}
+                    </t-button>
+                  </t-popconfirm>
+                </div>
+              </div>
+
+              <div v-show="importFormData.type === DATA_IMPORT_TYPE.COMPLETE" class="form">
+                <div class="tips">
+                  <p>{{ $t('pages.setting.data.configImport.complete.tips.1') }}</p>
+                  <p>{{ $t('pages.setting.data.configImport.complete.tips.2') }}</p>
+                </div>
+                <div class="form-item-group">
+                  <t-select
+                    v-model="importCompleteFormData.api"
+                    :label="$t('pages.setting.data.config.field.url')"
+                    creatable
+                    filterable
+                    @create="createHistoryOptions(DATA_IMPORT_TYPE.COMPLETE, $event as string)"
+                  >
+                    <t-option
+                      v-for="item in importCompleteHistoryList"
+                      :key="item.value"
+                      :value="item.value"
+                      :label="item.label"
+                      @click="handleCompleteHistoryFillFormData(item.value)"
+                    />
+                  </t-select>
+                  <t-button theme="default" @click="uploadFileEvent(DATA_IMPORT_TYPE.COMPLETE)">
+                    {{ $t('common.upload') }}
+                  </t-button>
+                </div>
+                <div class="action">
+                  <t-popconfirm
+                    :content="$t('pages.setting.data.config.popup.additional')"
+                    placement="bottom"
+                    @confirm="importCompleteData(DATA_PUT_TYPE.ADDITIONAL)"
+                  >
+                    <t-button theme="default" variant="base" block>
+                      {{ $t('pages.setting.data.additional') }}
+                    </t-button>
+                  </t-popconfirm>
+                  <t-popconfirm
+                    :content="$t('pages.setting.data.config.popup.override')"
+                    placement="bottom"
+                    @confirm="importCompleteData(DATA_PUT_TYPE.OVERWRITE)"
+                  >
+                    <t-button theme="primary" variant="base" block>
+                      {{ $t('pages.setting.data.override') }}
+                    </t-button>
+                  </t-popconfirm>
+                </div>
+              </div>
+            </div>
+          </t-collapse-panel>
+        </t-collapse>
+      </div>
+
+      <div id="setting-data-export">
+        <t-collapse default-expand-all>
+          <t-collapse-panel value="export" :header="$t('pages.setting.data.configExport.title')">
+            <div class="form">
+              <div class="t-radio-group">
+                <t-radio
+                  v-for="item in TABLE_OPTIONS"
+                  :key="item.value"
+                  v-model="exportFormData[item.value]"
+                  allow-uncheck
                 >
-                  <t-option
-                    v-for="item in importSimpleHistoryList"
-                    :key="item.value"
-                    :value="item.value"
-                    :label="item.label"
-                    @click="handleSimpleHistoryFillFormData(item.type, item.value)"
-                  />
-                </t-select>
-                <t-button theme="default" @click="uploadFileEvent(DATA_IMPORT_TYPE.SIMPLE)">
-                  {{ $t('common.upload') }}
-                </t-button>
+                  {{ item.label }}
+                </t-radio>
               </div>
               <div class="action">
-                <t-popconfirm
-                  :content="$t('pages.setting.data.config.popup.additional')"
-                  placement="bottom"
-                  @confirm="importSimpleData(DATA_PUT_TYPE.ADDITIONAL)"
-                >
-                  <t-button theme="default" variant="base" block>
-                    {{ $t('pages.setting.data.additional') }}
-                  </t-button>
-                </t-popconfirm>
-                <t-popconfirm
-                  :content="$t('pages.setting.data.config.popup.override')"
-                  placement="bottom"
-                  @confirm="importSimpleData(DATA_PUT_TYPE.OVERWRITE)"
-                >
-                  <t-button theme="primary" variant="base" block>
-                    {{ $t('pages.setting.data.override') }}
-                  </t-button>
-                </t-popconfirm>
-              </div>
-            </div>
-
-            <div v-show="importFormData.type === DATA_IMPORT_TYPE.COMPLETE" class="form">
-              <div class="tips">
-                <p>{{ $t('pages.setting.data.configImport.complete.tips.1') }}</p>
-                <p>{{ $t('pages.setting.data.configImport.complete.tips.2') }}</p>
-              </div>
-              <div class="form-item-group">
-                <t-select
-                  v-model="importCompleteFormData.api"
-                  :label="$t('pages.setting.data.config.field.url')"
-                  creatable
-                  filterable
-                  @create="createHistoryOptions(DATA_IMPORT_TYPE.COMPLETE, $event as string)"
-                >
-                  <t-option
-                    v-for="item in importCompleteHistoryList"
-                    :key="item.value"
-                    :value="item.value"
-                    :label="item.label"
-                    @click="handleCompleteHistoryFillFormData(item.value)"
-                  />
-                </t-select>
-                <t-button theme="default" @click="uploadFileEvent(DATA_IMPORT_TYPE.COMPLETE)">
-                  {{ $t('common.upload') }}
+                <t-button theme="primary" variant="base" block @click="exportData">
+                  {{ $t('common.export') }}
                 </t-button>
               </div>
-              <div class="action">
-                <t-popconfirm
-                  :content="$t('pages.setting.data.config.popup.additional')"
-                  placement="bottom"
-                  @confirm="importCompleteData(DATA_PUT_TYPE.ADDITIONAL)"
-                >
-                  <t-button theme="default" variant="base" block>
-                    {{ $t('pages.setting.data.additional') }}
-                  </t-button>
-                </t-popconfirm>
-                <t-popconfirm
-                  :content="$t('pages.setting.data.config.popup.override')"
-                  placement="bottom"
-                  @confirm="importCompleteData(DATA_PUT_TYPE.OVERWRITE)"
-                >
-                  <t-button theme="primary" variant="base" block>
-                    {{ $t('pages.setting.data.override') }}
-                  </t-button>
-                </t-popconfirm>
-              </div>
             </div>
-          </div>
-        </t-collapse-panel>
-      </t-collapse>
-
-      <t-collapse default-expand-all>
-        <t-collapse-panel value="export" :header="$t('pages.setting.data.configExport.title')">
-          <div class="form">
-            <div class="t-radio-group">
-              <t-radio
-                v-for="item in TABLE_OPTIONS"
-                :key="item.value"
-                v-model="exportFormData[item.value]"
-                allow-uncheck
-              >
-                {{ item.label }}
-              </t-radio>
-            </div>
-            <div class="action">
-              <t-button theme="primary" variant="base" block @click="exportData">
-                {{ $t('common.export') }}
-              </t-button>
-            </div>
-          </div>
-        </t-collapse-panel>
-      </t-collapse>
+          </t-collapse-panel>
+        </t-collapse>
+      </div>
 
       <t-collapse>
         <t-collapse-panel value="clear" :header="$t('pages.setting.data.clearData.title')">
@@ -252,6 +257,14 @@ import emitter from '@/utils/emitter';
 import { isMobile, saveMobileFile } from '@/utils/platform';
 import { isMacOS } from '@/utils/systemInfo';
 
+const props = defineProps({
+  // Mobile deep link from the 「我的」 page: scroll this section into view.
+  focus: {
+    type: String as () => 'import' | 'export' | '',
+    default: '',
+  },
+});
+
 const TABLE_OPTIONS = computed(() => [
   { label: t('pages.film.title'), value: 'site' },
   { label: t('pages.live.title'), value: 'live' },
@@ -311,11 +324,24 @@ const cloudFormData = ref({
   password: '',
 });
 
-onMounted(() => setup());
+onMounted(() => {
+  setup();
+  scrollToFocus();
+});
 
 const setup = () => {
   dataImportTypes.forEach((type) => getHistoryConf(type));
   getCloudConf();
+};
+
+// Wait two frames so the collapsed panels have laid out before scrolling.
+const scrollToFocus = () => {
+  if (!props.focus) return;
+
+  const id = props.focus === 'export' ? 'setting-data-export' : 'setting-data-import';
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'start' })),
+  );
 };
 
 const refreshEmitter = (types: string[] = []) => {

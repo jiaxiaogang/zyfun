@@ -1,5 +1,5 @@
 <template>
-  <div class="setting-table">
+  <div class="setting-table" :class="{ 'setting-table--mobile': isMobile }">
     <div class="header">
       <div class="left-op-container">
         <div class="component-op">
@@ -71,6 +71,7 @@ import type { TableProps } from 'tdesign-vue-next';
 import { ref, useSlots } from 'vue';
 
 import GroupBtn from '@/components/group-btn/index.vue';
+import { isMobile } from '@/utils/platform';
 
 import type { IOpProps } from './types';
 
@@ -150,6 +151,40 @@ const handleSelectChange = (val: any[]) => {
         left: 0;
         top: var(--td-size-2);
       }
+    }
+  }
+}
+
+// Mobile: the operation group and search get a full row each; the table
+// itself scrolls horizontally instead of squeezing every column into 360px.
+.setting-table--mobile {
+  .header {
+    flex-wrap: wrap;
+    gap: var(--td-size-2);
+    padding: 0;
+
+    .left-op-container {
+      flex: 1 1 100%;
+      overflow-x: auto;
+    }
+
+    .right-op-container {
+      flex: 1 1 100%;
+
+      .search {
+        width: 100%;
+      }
+    }
+  }
+
+  .content {
+    :deep(.t-table__content),
+    :deep(.t-table__affixed-header-elm) {
+      padding: 0;
+    }
+
+    :deep(.t-table__pagination) {
+      padding: var(--td-comp-paddingTB-s) 0 0;
     }
   }
 }

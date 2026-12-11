@@ -234,7 +234,7 @@
       :confirm-btn="{ content: $t('pages.home.empty.goConfig'), theme: 'primary' }"
       :cancel-btn="null"
       :close-on-overlay-click="false"
-      @confirm="router.push('/setting')"
+      @confirm="goManage"
     />
 
     <t-loading :attach="`.${attachContent}`" size="medium" :loading="playLoading" />
@@ -389,7 +389,8 @@ const onSiteSwitch = async (site: IModels['site']) => {
 
 const goManage = () => {
   siteDrawer.value.visible = false;
-  router.push('/setting');
+  // Deep link straight into the site table instead of the 「我的」 landing.
+  router.push({ path: '/setting', query: { section: 'filmSource' } });
 };
 
 interface ISheetRow {

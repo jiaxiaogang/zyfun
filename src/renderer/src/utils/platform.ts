@@ -64,11 +64,19 @@ export const ensureBackendReady = async (): Promise<void> => {
 export const installMobileBridge = (): void => {
   if (window.electron) return;
 
-  // The mobile app ships the cinema-dark look only: apply it before the
-  // Vue app mounts to avoid a light flash. The setting store keeps this
-  // value unless the user picks an explicit theme later (displayTheme
-  // resolves "system" to dark on mobile).
-  document.documentElement.setAttribute('theme-mode', 'dark');
+  // Apply the theme before the Vue app mounts so a returning user with an
+  // explicit light choice never sees a dark flash. "system" (the default)
+  // still resolves to the cinema-dark look on mobile — displayTheme keeps
+  // that rule. The setting store persists to localStorage before the
+  // backend fetch replaces it.
+  let bootTheme = 'dark';
+  try {
+    const persisted = JSON.parse(localStorage.getItem('setting') || 'null');
+    if (persisted?.theme === 'light') bootTheme = 'light';
+  } catch {
+    // corrupted localStorage — fall back to dark
+  }
+  document.documentElement.setAttribute('theme-mode', bootTheme);
 
   window.electron = {
     ipcRenderer: {

@@ -4,6 +4,7 @@
     show-in-attached-element
     :attach="`.${attachContent}`"
     placement="center"
+    :width="isMobile ? 'calc(100vw - 32px)' : undefined"
     destroy-on-close
     lazy
   >
@@ -90,6 +91,7 @@ import { computed, ref, useTemplateRef, watch } from 'vue';
 
 import { attachContent } from '@/config/global';
 import { t } from '@/locales';
+import { isMobile } from '@/utils/platform';
 
 const props = defineProps({
   visible: {

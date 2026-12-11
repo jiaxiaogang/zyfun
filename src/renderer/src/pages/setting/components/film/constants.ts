@@ -1,6 +1,7 @@
 import { computed } from 'vue';
 
 import { t } from '@/locales';
+import { isMobile } from '@/utils/platform';
 
 export const COLUMNS = computed(() => [
   {
@@ -34,8 +35,9 @@ export const COLUMNS = computed(() => [
   {
     title: t('common.operate'),
     align: 'center',
-    fixed: 'right',
-    width: 230,
+    // Mobile drops the sticky-right column (it would eat half the viewport)
+    // and lets the table scroll instead.
+    ...(isMobile ? { width: 168 } : { fixed: 'right', width: 230 }),
     colKey: 'op',
   },
 ]);

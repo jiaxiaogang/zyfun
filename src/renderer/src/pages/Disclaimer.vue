@@ -2,6 +2,7 @@
   <t-dialog
     v-model:visible="formVisible"
     placement="center"
+    :width="isMobile ? 'calc(100vw - 32px)' : undefined"
     destroy-on-close
     lazy
     :close-btn="!active.init"
@@ -47,6 +48,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { getSettingDetail, putSetting } from '@/api/setting';
 import RenderMd from '@/components/render-markdown/index.vue';
 import { t } from '@/locales';
+import { isMobile } from '@/utils/platform';
 
 const props = defineProps({
   visible: {
